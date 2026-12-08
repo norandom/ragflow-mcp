@@ -1,0 +1,245 @@
+# Implementation Plan
+
+> **Parallel marker**: `(P)` marks a task that can run alongside the task before it. Tasks run in
+> number order unless marked. Every task keeps both suites green: until task 6.1, `uv run --locked
+> pytest` and `cargo test --locked` must both pass on `main`. Work lands on `main` with
+> SSH-signed commits (`AGENTS.md`).
+
+- [ ] 1. Foundation: crate, error type, validators, settings, cache, test infrastructure
+- [ ] 1.1 Scaffold the Rust crate and its CI job
+  - `Cargo.toml` at the repository root: package `ragflow-claude-mcp`, version `0.3.0`, `license = "MIT"`, a library and a thin binary
+  - `LICENSE` at the repository root: MIT, `Copyright (c) 2026 Marius Ciepluch`; `pyproject.toml` names the same license
+  - `rust-toolchain.toml`, a committed `Cargo.lock`, `/target/` in `.gitignore`
+  - Dependencies exactly as in the design's table; `rmcp` with `default-features = false`
+  - A `main.rs` that logs one line to stderr and exits 0; empty module roots
+  - A `rust` matrix job in `tests.yml`, `os: [ubuntu-22.04, windows-latest, macos-latest]`, with the guard `github.server_url == 'https://github.com'` and the toolchain of `rust-toolchain.toml`: `cargo fmt --check` on Linux, then `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and `cargo build --release --locked` on each system, each for its own system; the Python job unchanged
+  - Observable: both build and test commands pass locally; CI on GitHub shows the Python job and three Rust jobs green on `main`, and a Gitea run shows the Python job only; `git status` shows no change under `src/ragflow_claude_mcp` or `tests/test_server.py`; `cargo tree -i chrono` reports no such package
+  - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.10_
+- [ ] 1.2 Error type and log redaction
+  - `ToolError` with the six variants of the design; `tool_text` gives the text of Table 2
+  - `redact` for the key-name rule and the `bearer `, `token `, `key=` rule
+  - Unit tests: the text of every variant, the not-found message with names in Python list style, redaction of mixed-case setting names and of the three text patterns
+  - Observable: the unit tests pass
+  - _Requirements: 1.8, 9.2_
+- [ ] 1.3 Validators
+  - One pure function per row of Table 5 of the requirements, with the exact messages; the query rule in the order trim, length, strip
+  - Table-driven unit tests at every boundary: query length 0, 1, 2, 1000, 1001; ID length 100 and 101 and each forbidden character; name length 200 and 201; page 0, 1, 1000, 1001; page size 0, 1, 100, 101; threshold 0, 1, 1.0, 1.01; `top_k` 0, 1, 10000, 10001; deepening level 0, 3, 4
+  - Observable: every validator has a test for each of its messages, and the tests pass
+  - _Depends: 1.2_
+  - _Requirements: 4.1, 4.2_
+- [ ] 1.4 (P) Settings
+  - `SettingsSource` trait; the production source reads the process environment, the working directory and `RAGFLOW_CONFIG_PATH`
+  - File loading with the four outcomes of criteria 2.2 to 2.5; the keys of Table 4; a set but empty variable overrides the file
+  - The configuration checks of criteria 2.7 to 2.9, in the order of criterion 2.10
+  - Unit tests with an in-memory source: each file outcome, environment over file, empty variable over file, the three configuration messages, a two-entry v0.2.1 file, a file with every key
+  - Observable: the tests pass without reading the process environment
+  - _Depends: 1.2_
+  - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.14_
+- [ ] 1.5 (P) Dataset cache
+  - Lower-cased keys, caching order, access order, 500 entries, 30-minute TTL, cleanup every 5 minutes
+  - Time through `tokio::time::Instant`
+  - Unit tests with paused time: expiry, eviction order, overwrite without deletion, names without expired entries, the cleanup interval
+  - Observable: the tests pass and no test reads the system clock
+  - _Requirements: 5.6, 5.7_
+- [ ] 1.6 (P) Live diagnosis of reranking on the owner's RAGFlow
+  - The owner starts the instance and puts `RAGFLOW_BASE_URL`, `RAGFLOW_API_KEY` and, where set, `RAGFLOW_DEFAULT_RERANK` into `config.json` or the environment. The key is never pasted into a chat or a spec file
+  - `.kiro/specs/rust-rewrite/tools/rerank_diagnose.py`, run with `uv run --locked python`, reads the settings as the server does, lists the datasets and the tenant's models with their stored base URL, tries each rerank model, and probes the rerank request rules of that release. It sends GET requests and `POST /api/v1/retrieval` only
+  - It writes a capture of every request and response for the fixtures
+  - The findings go into the Implementation Notes below: the release, the rerank model and its stored URL, RAGFlow's message, which model answers with code 0, and the request rules observed
+  - May run before every other task. Its result can adjust criteria 6.12 and 6.13
+  - Its outcome decides decision 13: a cause in the configuration of the instance goes to the owner with the exact correction, and the release waits for criterion 10.10; otherwise the addendum for direct reranking is written and approved before task 2.7
+  - Observable: the notes hold the confirmed cause of the rerank failure and the name of a rerank model that answers with code 0, or the statement that none does; the capture file exists
+  - _Requirements: 10.4, 10.9, 10.10_
+- [ ] 1.7 Golden fixtures: live responses and the tool text of v0.2.1
+  - The RAGFlow responses of the capture of task 1.6 go under `tests/fixtures/ragflow/` with document text and names replaced, next to files for the shapes documented for v1.x
+  - A script, run with `uv run --locked`, drives the Python server in-process against those responses
+  - It records the `tools/list` result and the text of every tool, including its error texts
+  - The files go under `tests/fixtures/v0.2.1/` with a note naming commit `ed6c753` and the date
+  - Run before any change to the Python code
+  - Observable: the two fixture directories hold the captured responses, the v1.x shapes, the tool list, and one result file per tool and per error row of Table 2
+  - _Depends: 1.6_
+  - _Requirements: 10.4, 10.9_
+- [ ] 1.8 (P) Fake RAGFlow and fake provider for the tests
+  - `tests/fake_ragflow.rs`: an HTTP server on an ephemeral port with scripted responses per path, later the fixture files of task 1.7; a record of every request (method, path, query, body, headers); and switches for a non-200 status, an invalid body, a `code` other than 0 and a closed connection
+  - `tests/fake_provider.rs`: an HTTP server on an ephemeral port that answers chat completions with scripted JSON and can fail or hang
+  - Observable: a smoke test per fake passes; the RAGFlow record shows the path and the headers of a request; a failed rerank response is returned with its `code` and message
+  - _Requirements: 10.2, 10.5, 10.8, 10.9_
+- [ ] 2. Core: RAGFlow client
+- [ ] 2.1 HTTP transport
+  - One shared `reqwest::Client` with the default headers, the user agent and the timeouts of the design, built with proxies disabled and the trust store of the operating system (criterion 3.14)
+  - The request function with the status and JSON checks and the connection error
+  - Tests against the fake: `Authorization`, `Content-Type` and user agent on the wire; Cloudflare headers with both values and without; 401 gives `RAGFlow API error: Unauthorized`; 200 with an invalid body gives the invalid-JSON message; a closed port gives the connection message; a set proxy variable changes nothing
+  - Observable: the tests pass
+  - _Depends: 1.2, 1.8_
+  - _Requirements: 2.12, 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.14_
+- [ ] 2.2 Dataset listing and pagination
+  - The dataset loop of criteria 3.7 and 3.8; the normalized result; the cache refresh of criterion 5.7
+  - Tests: one page without `total` (scenario 2); two pages of 30 with `total` 60 give 60 (scenario 3); a response without `code` gives an empty result and leaves the cache (scenario 18); the stop at the 201st page; `data` that is not an array
+  - Observable: the tests pass, and each stop condition has one
+  - _Depends: 1.5, 2.1_
+  - _Requirements: 1.6, 3.7, 3.8, 3.11, 3.12, 5.7_
+- [ ] 2.3 (P) Document listing and chunks
+  - The document loop of criteria 3.9 and 3.10; the normalized result; chunks passed through
+  - Tests: pages to an empty page without `total`; a `total` that is reached; the stop at the 1001st page; a page with a `code` other than 0; chunks with unknown fields kept
+  - Observable: the tests pass, and each stop condition has one
+  - _Depends: 2.1_
+  - _Requirements: 1.6, 1.7, 3.9, 3.10, 3.11, 3.12, 3.13_
+- [ ] 2.4 Dataset name resolution
+  - The three steps of criterion 5.1 (a listing of the second step that fails goes on to the fuzzy match), the fuzzy rule, the not-found message, the list rule of criterion 5.4, and a refresh of the by-name retry that fails fails the call
+  - Tests: scenarios 4, 5, 8, 9 and 10; case-insensitive lookup; the first fuzzy match in caching order; exactly one refresh on a miss
+  - Observable: the tests pass
+  - _Depends: 2.2_
+  - _Requirements: 5.1, 5.2, 5.3, 5.4_
+- [ ] 2.5 (P) Document name matching
+  - Matching, scoring by Table 6, sorting, the four statuses and the match fields of criterion 5.11
+  - Tests: each scoring tier on its own; two tiers combined; the tie-break with numeric `update_time`, with text, and between two missing values; a number next to text, or next to a missing value, at equal scores gives `error`; one, several and no match; a listing that reports a `code` other than 0
+  - Observable: the tests pass
+  - _Depends: 2.3_
+  - _Requirements: 5.8, 5.9, 5.10, 5.11_
+- [ ] 2.6 Retrieval
+  - The request body in the fixed order; the defaults of Table 3; the reranking rule; the document filter; `metadata.document_filtering`
+  - Tests: body key order; defaults (scenario 6) and two dataset IDs in the body (scenario 7); `rerank_id` for `true` with a model, and none for `false` or without a model; an empty `document_name`; a filter with one match, several matches and none; a listing that raises; a listing that reports a `code`; a response that is not an object
+  - Observable: the tests pass
+  - _Depends: 2.1, 2.5_
+  - _Requirements: 1.9, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
+- [ ] 2.7 Rerank handling in the retrieval client
+  - A retrieval or chunk response with a `code` other than 0 fails the call with `API Error: RAGFlow returned code {code}: {message}`
+  - Reranking without a configured model, and reranking with a `page` other than 1, fail before a request is sent
+  - A `page_size` above 64 sends `rerank_candidates_count` with it
+  - A message that contains `missing an 'http://' or 'https://' protocol` or `No scheme supplied` ends with the hint that names the rerank model; task 1.6 may add the wording of the owner's release
+  - No retry without reranking
+  - Tests against the fake: the captured failed rerank response becomes that error with the hint; the two early refusals send nothing; the body for `page_size` 80 carries `rerank_candidates_count: 80`; a working reranked response passes through; a `code` other than 0 on the chunk endpoint; the request record holds no second request after a failed rerank
+  - Observable: the tests pass
+  - _Depends: 2.6_
+  - _Requirements: 6.9, 6.10, 6.11, 6.12, 6.13, 6.14_
+- [ ] 3. Core: query deepening
+- [ ] 3.1 (P) Provider client
+  - `ProviderConfig` from Table 7 of the requirements: endpoints, keys, extra headers, the two error messages
+  - `async-openai` with its `chat-completion` feature on the shared HTTP client (decision 11); the model name rule of criterion 7.13, with `PROVIDER` compared ignoring case; a deadline per call taken from the budget of criterion 7.15; one chat-completion request per call with a JSON-schema response format; the settings read as criterion 7.18 says
+  - Tests against the fake provider: path and bearer header; both OpenRouter headers with the default `X-Title` when `OPENROUTER_SITE_URL` is set, and neither without it; the model name sent for `openai/gpt-4o-mini` under both providers; `PROVIDER=OpenRouter` accepted; the missing-key and unknown-provider messages; a call that hits the deadline; the settings read again after an invalid configuration and kept after a valid one
+  - Observable: the tests pass
+  - _Depends: 1.4, 1.8_
+  - _Requirements: 7.13, 7.14, 7.15, 7.16, 7.18_
+- [ ] 3.2 (P) Prompts and answer parsing
+  - Two prompts whose field names and descriptions come from the DSPy signatures; a JSON schema per answer; parsing into typed values
+  - Tests of the inputs: chunks read from `data.chunks` for the documented object shape and from `data` for a list; the cut at 300 characters with `...`; the `Result {n}: ` labels and the `---` join; the two fallback texts; the context of 500 characters and `No context available`
+  - Tests of the answers: a valid object parses; an array, a string and an object without a field are rejected
+  - Observable: the tests pass
+  - _Requirements: 7.4, 7.5, 7.6, 7.7, 7.8_
+- [ ] 3.3 Deepening loop
+  - `retrieval_with_deepening` with the loop, the pass limits of Table 8 and the budget of criteria 7.3 and 7.9 to 7.12 and 7.15, and the fallbacks of criteria 7.1, 7.2 and 7.14
+  - Tests with the fakes: level 0 makes no provider call; level 1 with a refinement runs two retrievals, logs two entries and makes no third provider call; level 2 runs a second pass only when the second analysis still reports missing aspects, and stops early otherwise; level 3 runs at most three passes and four searches; the early stop; a failing call in a pass; a refined query that fails validation; a re-search that fails; a provider that hangs past the budget ends deepening with the result of the last search that succeeded; a provider that is not configured gives the standard result without metadata (scenario 13); a result comes back when the loop cannot run (scenario 12); OpenRouter and OpenAI configured give metadata (scenarios 23 and 25); OpenRouter without a key falls back without metadata (scenario 24); every retrieval of a run carries the same options and the same document filter
+  - Observable: the tests pass; the fake provider's record shows two calls per pass at most, six per call at most, and none after the budget
+  - _Depends: 2.6, 3.1, 3.2_
+  - _Requirements: 7.1, 7.2, 7.3, 7.9, 7.10, 7.11, 7.12, 7.15_
+- [ ] 3.4 (P) Combined result of level 3
+  - `combine_searches`: a pure function over the responses of the searches that succeeded, in their order; deduplicated by `id`, the copy with the highest `similarity` kept, ordered by `similarity`, cut to `page_size`, `total` set (criterion 7.17)
+  - Tests: a chunk found by two searches appears once with its higher `similarity`; chunks without an `id` are all kept; a chunk without a numeric `similarity` sorts last; equal `similarity` keeps the order of discovery; the cut at `page_size`; `total` counts the chunks before the cut; chunks read from `data.chunks` and from a `data` array; one search only leaves the result unchanged; every other field of the last response is kept
+  - Observable: the tests pass without a provider
+  - _Depends: 2.6_
+  - _Requirements: 7.17_
+- [ ] 4. Integration: MCP server and binary
+- [ ] 4.1 Tool definitions and the session test helper
+  - The eight tools with names, descriptions and parameter types from the fixture; server name, version and capabilities
+  - A test helper that opens an in-process MCP session over an in-memory duplex transport
+  - Tests: `initialize` through the session returns `ragflow-mcp`, the crate version and both capabilities; `tools/list` equals the fixture on names, descriptions, property names, types, descriptions, required properties and bounds, with the description of `deepening_level` as the only difference (criterion 7.19); confirm how `rmcp` 3.12.1 declares an input schema by hand, so that the schema carries exactly what v0.2.1's does
+  - Observable: the two tests pass
+  - _Depends: 1.1, 1.7_
+  - _Requirements: 1.1, 1.2, 1.3, 10.3_
+- [ ] 4.2 Tool handlers
+  - Dispatch for the eight tools; pretty-printed JSON with the field order kept; the shapes of Table 1; the by-name tools with one refresh and retry; the session tools; the dataset ID check before a reset; the deepening level rule
+  - Tests through the session against the fakes: the result of each tool against its fixture; `datasets_found` in request order; `dataset_found`; sessions give `{}`; the reset text
+  - Observable: the tests pass
+  - _Depends: 2.4, 2.6, 3.3, 4.1_
+  - _Requirements: 1.5, 1.6, 1.7, 4.3, 4.4, 4.5, 4.6, 5.5, 6.8_
+- [ ] 4.3 (P) Lazy client and errors at the boundary
+  - Shared state; the client is created on the first tool call; a failed creation is reported for that call and attempted again on the next; no request before the first call
+  - Tests through the session: environment wins over file (scenario 19); file values are used (scenario 20); missing settings give the configuration text (scenario 21); one client and one file read (scenario 22); a failed first call succeeds after the settings change; no request reaches the fake RAGFlow before the first call
+  - Observable: the tests pass
+  - _Depends: 1.4, 4.1_
+  - _Requirements: 1.8, 2.11, 2.13_
+- [ ] 4.4 (P) Binary entry
+  - `main` as in the design: stderr subscriber, `RUST_LOG`, interrupt handling, stdio transport, exit codes
+  - A test that spawns the built binary, sends `initialize` and `tools/list`, reads both answers, closes stdin and checks exit code 0; stdout holds only JSON-RPC lines and stderr holds the log lines
+  - An interrupt test where the platform allows sending one
+  - Observable: the tests pass on all three systems
+  - _Depends: 4.1_
+  - _Requirements: 1.4, 9.1, 9.3, 9.4, 9.5_
+- [ ] 4.5 Every tool and every error through the session
+  - Each tool called through the session against the fakes
+  - Each row of Table 2 produced and checked as text
+  - A call to a name the server does not expose is answered by the SDK; an argument of the wrong JSON type is rejected before the tool runs and answered with `Validation Error: {message}`, never with a protocol error
+  - A retrieval whose RAGFlow body carries a `code` other than 0 comes back as the error text of criterion 6.9
+  - Observable: the tests pass
+  - _Depends: 2.7, 4.2, 4.3_
+  - _Requirements: 1.8, 4.7, 6.9, 10.3, 10.5_
+- [ ] 5. Validation: parity evidence and CI
+- [ ] 5.1 The 28 scenarios of v0.2.1
+  - One Rust test per scenario of the mapping in `research.md`, with the same outcome; scenario 11 is replaced by the provider tests of task 3.3
+  - A list in the test module that maps each number 1 to 28 to its test
+  - Observable: all 28 numbers are covered and the tests pass
+  - _Depends: 4.5_
+  - _Requirements: 10.1, 10.7_
+- [ ] 5.2 (P) Differential test against v0.2.1
+  - For every fixture input, the Rust tool list and tool results are compared with the recorded ones
+  - Parsed JSON must be equal; text must be equal for fixtures without non-ASCII text
+  - The approved differences of Requirement 8 are listed in the test as the only allowed mismatches
+  - Observable: the test passes, and a difference outside the list fails it
+  - _Depends: 4.2_
+  - _Requirements: 10.4_
+- [ ] 5.3 (P) The approved behavior changes
+  - Each of criteria 8.1 to 8.12 is implemented and has a test: threshold 0 is sent as 0; at most two provider calls per pass; a query that is empty after stripping is rejected with its message; UTF-8 in results; whitespace in an ID is rejected; a wrong-typed argument is rejected; an unknown tool is answered by the SDK; the `deepening_level` description is the text of criterion 7.19; a RAGFlow error body is a failed call; reranking without a model and with another page is refused; `rerank_candidates_count` is sent above 64
+  - Observable: twelve tests pass, and the commit message lists them with their criterion
+  - _Depends: 2.7, 3.3, 3.4, 4.5_
+  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11, 8.12_
+- [ ] 5.4 (P) CI matrix, coverage, audit and Dependabot
+  - The Rust matrix job on GitHub: Linux x86-64 (`ubuntu-22.04` while offered), Windows x86-64 (`windows-latest`) and macOS arm64 (`macos-latest`), each job building and testing for its own system, none cross-compiling; every Rust job guarded by `github.server_url == 'https://github.com'`
+  - A cache of the Cargo home and the build directory between runs
+  - Coverage on the Linux job: `cargo llvm-cov` to LCOV, uploaded to Codecov
+  - An audit workflow with `cargo audit` on push, pull request and a weekly schedule, GitHub only
+  - A `cargo` entry for Dependabot under the existing policy
+  - CodeQL in the advanced workflow only: `python` until cutover and `rust`; default setup disabled for them (decision 6)
+  - Every Action reference pinned to a commit; `actionlint` clean
+  - Observable: the workflows are green on GitHub with three Rust jobs; a Gitea run executes the Python jobs only; Dependabot reports the lockfile
+  - _Depends: 1.1_
+  - _Requirements: 10.6, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9_
+- [ ] 6. Cutover, documentation and release
+- [ ] 6.1 Remove the Python implementation
+  - One commit after tasks 5.1 to 5.3 pass: `src/ragflow_claude_mcp/`, `tests/test_server.py`, `tests/__init__.py`, `pyproject.toml`, `uv.lock`, `.python-version`, `.coveragerc`, `.dagger/`, `dagger.json`, `.github/workflows/bandit.yml`, the Python job of `tests.yml`, the fixture-recording script, the `uv` entry of Dependabot, the Python lines of `.gitignore`, the Gitea release step and the `github.server_url` guards
+  - Observable: the commit builds and passes; `git grep` finds none of `ragflow_claude_mcp`, `uv.lock`, `pytest` or `dagger`
+  - _Depends: 5.1, 5.2, 5.3, 5.4_
+  - _Requirements: 8.13, 13.1, 13.2, 13.7_
+- [ ] 6.2 Documentation
+  - `README.md`: download and verify the binary for Linux, Windows and macOS with Apple silicon, and the on-demand binary for macOS with Intel; client configurations with the binary as the command for Claude Desktop, Codex CLI and Antigravity CLI; `RAGFLOW_CONFIG_PATH` unchanged; troubleshooting rows without uv; the Rust development commands; the changes of Requirement 8, with the three levels, the cost and the data flow of deepening; a license section (MIT); the limits section without the DiskCache advisory
+  - `CONTRIBUTING.md`: the Rust checks in place of the uv and pytest commands
+  - `CHANGELOG.md`: the entry of the release
+  - Observable: no instruction in the three files names uv, pytest or a checkout as a requirement; the README tool table is unchanged; no instruction names Gitea as a source of the binaries
+  - _Requirements: 11.10, 13.3, 13.4, 13.5, 13.7_
+- [ ] 6.3 (P) Release workflow for binaries
+  - On a tag `v*`: three native build jobs on GitHub-hosted runners, Linux x86-64 (`ubuntu-22.04`), Windows x86-64 (`windows-latest`) and macOS arm64 (`macos-latest`), each running `cargo test --locked` and `cargo build --release --locked` for its own system; no cross-compilation
+  - Each job packs `ragflow-claude-mcp-{version}-{target}` (a zip on Windows, a tar.gz elsewhere) with the binary and `LICENSE`; the macOS binary is ad-hoc signed with `codesign --sign -`; each job uploads its archive and its checksum line, and a final job assembles `SHA256SUMS` on the GitHub Release
+  - A separate manual-dispatch job `intel-mac` with `runs-on: [self-hosted, macOS, X64]`, started only with the Intel macOS switch: it builds `x86_64-apple-darwin` natively and appends its archive and checksum line to the release of the tag; no automatic job waits for it
+  - Every job guarded by `github.server_url == 'https://github.com'`; the Python release for GitHub and Gitea stays as it is until task 6.1; no wheel and no source distribution from then on
+  - Observable: a rehearsal through the manual dispatch on a test tag publishes three archives and `SHA256SUMS` with matching sums; a second dispatch with the Intel macOS switch adds a fourth archive
+  - _Depends: 1.1_
+  - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
+- [ ] 6.4 Tag the release
+  - An annotated, signed tag on the validated `main` commit; the owner pushes it
+  - Before the tag: live check 1 runs with a binary built from the validated commit, and the tag is pushed only when the reranked retrieval answers with `code` 0 (criterion 10.10)
+  - Observable: the release workflow succeeds and the release holds the three archives and `SHA256SUMS`
+  - _Requirements: 10.10, 12.1, 13.6_
+- [ ] 6.5 Live checks by the owner
+  - The nine checks listed under Live Checks in `design.md`, against the published binary
+  - Reranking is the first of them and the release gate of criterion 10.10: it is run with a rerank model that works on the instance and once more with one whose base URL lacks its scheme
+  - Observable: the results are noted in the release notes, including any check that could not be run
+  - _Requirements: 6.9, 6.13, 7.3, 7.4, 7.13, 7.17, 10.10, 12.3, 12.5_
+
+## Implementation Notes
+
+- 2026-12-07: spec written. Nothing is implemented. The three approvals in `spec.json` are open.
+- 2026-12-07: the owner set reranking as the most important fix and offered a live RAGFlow server. RAGFlow's source shows that the failure is returned as an HTTP 200 body with a `code` other than 0 and that the probable cause is the rerank model's base URL without a scheme (`research.md`, 2.6). Tasks 1.6, 2.7 and criteria 6.9 to 6.14 were added. The script of task 1.6 is `tools/rerank_diagnose.py` in this folder, tested offline against `tools/fake_ragflow.py`; it waits for the server.
+- 2026-12-07: the owner prefers a targeted crate over a DSPy counterpart. `async-openai` was measured against the alternatives (`research.md`, section 3) and is the default; `reqwest` without an added crate is the fallback.
+- 2026-12-08: the owner decided the open questions in a menu (see `design.md`, Decisions): deepening is ported with three designed levels (Table 8 of the requirements) through `async-openai` under a 60-second budget, without the merge call; the license is MIT; reranking has to work before the release; Rust runs on GitHub only; the binary for macOS x86-64 is built natively on demand on a self-hosted Intel macOS runner; CI and the release workflow build natively on Linux, Windows and macOS. Passages that misdescribed v0.2.1 were corrected in favour of v0.2.1 (criteria 2.11, 5.1, 5.5, 5.9, 5.10, 7.13, Table 7, and 7.18 in place of the old 8.9). The approvals in `spec.json` are still open.
+- 2026-12-08, second menu before the spec was committed: the three levels of Table 8 are confirmed as designed; the copyright line of the license names Marius Ciepluch; the port made with rust-anything stays out of the repository; the approvals stay open until the owner has read the spec; the live rerank run (task 1.6) waits for the owner's go.
+- 2026-12-08: measured on the owner's machine. The Python server answers `initialize` after about 2.0 seconds, nearly all of it importing its dependencies; a tool call costs 1 to 8 milliseconds besides the network; the server's own code is about 0.4 percent of a run of 780 tool calls.
+- 2026-12-08: `rust/validate-dataset-ids-rs` at the repository root holds a port of `validate_dataset_ids` made with rust-anything: a Python extension module that is not switched on, with 234 recorded cases equal. Its rule for one ID can seed task 1.3, but it keeps the trailing newline that criterion 8.6 removes, and it depends on the Python implementation, so it loses its use at cutover. It loses its use at cutover. The owner keeps it out of the repository (decision of 2026-12-08): it stays on the machine that made it.
