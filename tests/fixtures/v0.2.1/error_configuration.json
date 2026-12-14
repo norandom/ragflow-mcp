@@ -1,0 +1,86 @@
+[
+  {
+    "name": "no-settings",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {},
+      "config_file": "tests/fixtures/v0.2.1/config/missing.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Configuration Error: RAGFLOW_BASE_URL and RAGFLOW_API_KEY must be set in config.json or environment variables"
+  },
+  {
+    "name": "url-without-a-scheme",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {
+        "RAGFLOW_BASE_URL": "ragflow.example",
+        "RAGFLOW_API_KEY": "test-key-0123456789"
+      },
+      "config_file": "tests/fixtures/v0.2.1/config/empty.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Configuration Error: RAGFLOW_BASE_URL must start with http:// or https://"
+  },
+  {
+    "name": "key-too-short",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {
+        "RAGFLOW_BASE_URL": "http://127.0.0.1:9/",
+        "RAGFLOW_API_KEY": "short"
+      },
+      "config_file": "tests/fixtures/v0.2.1/config/empty.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Configuration Error: RAGFLOW_API_KEY appears to be invalid (too short)"
+  },
+  {
+    "name": "file-is-not-json",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {},
+      "config_file": "tests/fixtures/v0.2.1/config/broken.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Configuration Error: Invalid JSON in tests/fixtures/v0.2.1/config/broken.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+    "open": {
+      "criterion": "none yet",
+      "expected": "the text after the colon is the message of the JSON parser, which differs (task 1.4)"
+    }
+  },
+  {
+    "name": "file-is-not-an-object",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {},
+      "config_file": "tests/fixtures/v0.2.1/config/list.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Configuration Error: Failed to load configuration: config.json must contain a JSON object",
+    "open": {
+      "criterion": "none yet",
+      "expected": "v0.2.1 wraps this message in `Failed to load configuration: `; task 1.4 gives the message alone"
+    }
+  }
+]

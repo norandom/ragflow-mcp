@@ -1,0 +1,27 @@
+[
+  {
+    "name": "no-session",
+    "tool": "ragflow_list_sessions",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "{}"
+  },
+  {
+    "name": "one-session",
+    "tool": "ragflow_list_sessions",
+    "arguments": {},
+    "setup": {
+      "active_sessions": {
+        "ds_legal": "chat-42"
+      }
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "{\n  \"ds_legal\": {\n    \"chat_id\": \"chat-42\",\n    \"dataset_id\": \"ds_legal\"\n  }\n}"
+  }
+]

@@ -1,0 +1,333 @@
+[
+  {
+    "name": "documents-without-a-dataset-id",
+    "tool": "ragflow_list_documents",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'dataset_id' is a required property",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "the text of the port for a missing argument has no rule yet"
+    }
+  },
+  {
+    "name": "documents-with-a-dataset-id-that-is-a-number",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": 5
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 5 is not of type 'string'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "chunks-without-a-document-id",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'document_id' is a required property",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "the text of the port for a missing argument has no rule yet"
+    }
+  },
+  {
+    "name": "reset-without-a-dataset-id",
+    "tool": "ragflow_reset_session",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'dataset_id' is a required property",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "the text of the port for a missing argument has no rule yet"
+    }
+  },
+  {
+    "name": "retrieval-without-a-query",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ]
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'query' is a required property",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "the text of the port for a missing argument has no rule yet"
+    }
+  },
+  {
+    "name": "retrieval-with-dataset-ids-that-are-a-string",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": "ds_finance",
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'ds_finance' is not of type 'array'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-dataset-id-that-is-a-number",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        5
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 5 is not of type 'string'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-query-that-is-a-number",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": 7
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 7 is not of type 'string'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-null-document-name",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "document_name": null
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: None is not of type 'string'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-page-that-is-a-string",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "page": "2"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: '2' is not of type 'integer'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-threshold-that-is-a-string",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "similarity_threshold": "0.5"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: '0.5' is not of type 'number'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-boolean-threshold",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "similarity_threshold": true
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: True is not of type 'number'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-use-rerank-as-a-string",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "use_rerank": "yes"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'yes' is not of type 'boolean'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-deepening-level-that-is-a-string",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "deepening_level": "2"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: '2' is not of type 'integer'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "retrieval-with-a-deepening-level-above-three",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "deepening_level": 4
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 4 is greater than the maximum of 3",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "Validation Error: Deepening level must be between 0 and 3 (criterion 4.6)"
+    }
+  },
+  {
+    "name": "retrieval-with-a-deepening-level-below-zero",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "deepening_level": -1
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: -1 is less than the minimum of 0",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "a retrieval without deepening (criterion 4.6)"
+    }
+  },
+  {
+    "name": "retrieval-by-name-with-dataset-names-that-are-a-string",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": "Finance 2024",
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'Finance 2024' is not of type 'array'",
+    "is_error": true,
+    "difference": {
+      "criterion": "8.7"
+    }
+  },
+  {
+    "name": "documents-by-name-without-a-dataset-name",
+    "tool": "ragflow_list_documents_by_name",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Input validation error: 'dataset_name' is a required property",
+    "is_error": true,
+    "open": {
+      "criterion": "none yet",
+      "expected": "the text of the port for a missing argument has no rule yet"
+    }
+  }
+]

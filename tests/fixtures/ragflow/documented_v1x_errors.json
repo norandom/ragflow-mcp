@@ -1,0 +1,37 @@
+{
+  "about": "The failure bodies that the HTTP API reference of RAGFlow documents for v1.x, sent with HTTP 200. The routes are those of documented_v1x.json.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets",
+      "body": {
+        "code": 102,
+        "message": "The dataset doesn't exist"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_finance/documents",
+      "body": {
+        "code": 102,
+        "message": "You don't own the dataset ds_finance. "
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+      "body": {
+        "code": 102,
+        "message": "you don't own the document doc_summary_docx"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/retrieval",
+      "body": {
+        "code": 102,
+        "message": "`dataset_ids` is required."
+      }
+    }
+  ]
+}

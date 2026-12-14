@@ -1,0 +1,279 @@
+[
+  {
+    "name": "one-name",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 0,\n    \"data\": {\n      \"chunks\": [\n        {\n          \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.\",\n          \"id\": \"chk_1\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"revenue\",\n            \"fourth quarter\"\n          ],\n          \"positions\": [\n            1\n          ],\n          \"similarity\": 0.9669436601210759,\n          \"tag_kwd\": [],\n          \"term_similarity\": 1.0,\n          \"vector_similarity\": 0.8898122004035864\n        },\n        {\n          \"content\": \"Operating costs were flat against the third quarter.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Operating <em>costs</em> were flat against the third quarter.\",\n          \"id\": \"chk_2\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"operating costs\"\n          ],\n          \"positions\": [\n            2\n          ],\n          \"similarity\": 0.8712200434,\n          \"tag_kwd\": [],\n          \"term_similarity\": 0.72,\n          \"vector_similarity\": 0.95\n        }\n      ],\n      \"doc_aggs\": [\n        {\n          \"count\": 2,\n          \"doc_id\": \"doc_summary_docx\",\n          \"doc_name\": \"Q4 2024 summary.docx\"\n        }\n      ],\n      \"total\": 2\n    }\n  }\n}"
+  },
+  {
+    "name": "case-insensitive",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "FINANCE 2024"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"FINANCE 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 0,\n    \"data\": {\n      \"chunks\": [\n        {\n          \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.\",\n          \"id\": \"chk_1\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"revenue\",\n            \"fourth quarter\"\n          ],\n          \"positions\": [\n            1\n          ],\n          \"similarity\": 0.9669436601210759,\n          \"tag_kwd\": [],\n          \"term_similarity\": 1.0,\n          \"vector_similarity\": 0.8898122004035864\n        },\n        {\n          \"content\": \"Operating costs were flat against the third quarter.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Operating <em>costs</em> were flat against the third quarter.\",\n          \"id\": \"chk_2\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"operating costs\"\n          ],\n          \"positions\": [\n            2\n          ],\n          \"similarity\": 0.8712200434,\n          \"tag_kwd\": [],\n          \"term_similarity\": 0.72,\n          \"vector_similarity\": 0.95\n        }\n      ],\n      \"doc_aggs\": [\n        {\n          \"count\": 2,\n          \"doc_id\": \"doc_summary_docx\",\n          \"doc_name\": \"Q4 2024 summary.docx\"\n        }\n      ],\n      \"total\": 2\n    }\n  }\n}"
+  },
+  {
+    "name": "two-names",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024",
+        "legal"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance",
+            "ds_legal"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    },\n    {\n      \"name\": \"legal\",\n      \"id\": \"ds_legal\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 0,\n    \"data\": {\n      \"chunks\": [\n        {\n          \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.\",\n          \"id\": \"chk_1\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"revenue\",\n            \"fourth quarter\"\n          ],\n          \"positions\": [\n            1\n          ],\n          \"similarity\": 0.9669436601210759,\n          \"tag_kwd\": [],\n          \"term_similarity\": 1.0,\n          \"vector_similarity\": 0.8898122004035864\n        },\n        {\n          \"content\": \"Operating costs were flat against the third quarter.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Operating <em>costs</em> were flat against the third quarter.\",\n          \"id\": \"chk_2\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"operating costs\"\n          ],\n          \"positions\": [\n            2\n          ],\n          \"similarity\": 0.8712200434,\n          \"tag_kwd\": [],\n          \"term_similarity\": 0.72,\n          \"vector_similarity\": 0.95\n        }\n      ],\n      \"doc_aggs\": [\n        {\n          \"count\": 2,\n          \"doc_id\": \"doc_summary_docx\",\n          \"doc_name\": \"Q4 2024 summary.docx\"\n        }\n      ],\n      \"total\": 2\n    }\n  }\n}"
+  },
+  {
+    "name": "fuzzy-match",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Financ"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Financ\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 0,\n    \"data\": {\n      \"chunks\": [\n        {\n          \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.\",\n          \"id\": \"chk_1\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"revenue\",\n            \"fourth quarter\"\n          ],\n          \"positions\": [\n            1\n          ],\n          \"similarity\": 0.9669436601210759,\n          \"tag_kwd\": [],\n          \"term_similarity\": 1.0,\n          \"vector_similarity\": 0.8898122004035864\n        },\n        {\n          \"content\": \"Operating costs were flat against the third quarter.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Operating <em>costs</em> were flat against the third quarter.\",\n          \"id\": \"chk_2\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"operating costs\"\n          ],\n          \"positions\": [\n            2\n          ],\n          \"similarity\": 0.8712200434,\n          \"tag_kwd\": [],\n          \"term_similarity\": 0.72,\n          \"vector_similarity\": 0.95\n        }\n      ],\n      \"doc_aggs\": [\n        {\n          \"count\": 2,\n          \"doc_id\": \"doc_summary_docx\",\n          \"doc_name\": \"Q4 2024 summary.docx\"\n        }\n      ],\n      \"total\": 2\n    }\n  }\n}"
+  },
+  {
+    "name": "name-with-space-around-it",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        " Finance 2024 "
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \" Finance 2024 \",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 0,\n    \"data\": {\n      \"chunks\": [\n        {\n          \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.\",\n          \"id\": \"chk_1\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"revenue\",\n            \"fourth quarter\"\n          ],\n          \"positions\": [\n            1\n          ],\n          \"similarity\": 0.9669436601210759,\n          \"tag_kwd\": [],\n          \"term_similarity\": 1.0,\n          \"vector_similarity\": 0.8898122004035864\n        },\n        {\n          \"content\": \"Operating costs were flat against the third quarter.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Operating <em>costs</em> were flat against the third quarter.\",\n          \"id\": \"chk_2\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"operating costs\"\n          ],\n          \"positions\": [\n            2\n          ],\n          \"similarity\": 0.8712200434,\n          \"tag_kwd\": [],\n          \"term_similarity\": 0.72,\n          \"vector_similarity\": 0.95\n        }\n      ],\n      \"doc_aggs\": [\n        {\n          \"count\": 2,\n          \"doc_id\": \"doc_summary_docx\",\n          \"doc_name\": \"Q4 2024 summary.docx\"\n        }\n      ],\n      \"total\": 2\n    }\n  }\n}"
+  },
+  {
+    "name": "with-a-document-filter",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024"
+      ],
+      "query": "What is the revenue?",
+      "document_name": "Q4 2024 summary.pdf"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=2&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10,
+          "document_ids": [
+            "doc_summary_pdf"
+          ]
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 0,\n    \"data\": {\n      \"chunks\": [\n        {\n          \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.\",\n          \"id\": \"chk_1\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"revenue\",\n            \"fourth quarter\"\n          ],\n          \"positions\": [\n            1\n          ],\n          \"similarity\": 0.9669436601210759,\n          \"tag_kwd\": [],\n          \"term_similarity\": 1.0,\n          \"vector_similarity\": 0.8898122004035864\n        },\n        {\n          \"content\": \"Operating costs were flat against the third quarter.\",\n          \"dataset_id\": \"ds_finance\",\n          \"document_id\": \"doc_summary_docx\",\n          \"document_keyword\": \"Q4 2024 summary.docx\",\n          \"highlight\": \"Operating <em>costs</em> were flat against the third quarter.\",\n          \"id\": \"chk_2\",\n          \"image_id\": \"\",\n          \"important_keywords\": [\n            \"operating costs\"\n          ],\n          \"positions\": [\n            2\n          ],\n          \"similarity\": 0.8712200434,\n          \"tag_kwd\": [],\n          \"term_similarity\": 0.72,\n          \"vector_similarity\": 0.95\n        }\n      ],\n      \"doc_aggs\": [\n        {\n          \"count\": 2,\n          \"doc_id\": \"doc_summary_docx\",\n          \"doc_name\": \"Q4 2024 summary.docx\"\n        }\n      ],\n      \"total\": 2\n    },\n    \"metadata\": {\n      \"document_filtering\": {\n        \"status\": \"single_match\",\n        \"document_id\": \"doc_summary_pdf\",\n        \"document_name\": \"Q4 2024 summary.pdf\",\n        \"matches\": [\n          {\n            \"id\": \"doc_summary_pdf\",\n            \"name\": \"Q4 2024 summary.pdf\",\n            \"score\": 105.1,\n            \"size\": 7,\n            \"create_time\": 1728897061948,\n            \"update_time\": 1728897061948\n          }\n        ]\n      }\n    }\n  }\n}"
+  },
+  {
+    "name": "rerank-with-a-model-and-a-failed-call",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024"
+      ],
+      "query": "What is the revenue?",
+      "use_rerank": true
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "POST",
+          "path": "/api/v1/retrieval",
+          "body": {
+            "code": 100,
+            "message": "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10,
+          "rerank_id": "rerank-multilingual-v3.0"
+        }
+      }
+    ],
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 100,\n    \"message\": \"UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')\"\n  }\n}",
+    "difference": {
+      "criterion": "8.10",
+      "expected": "API Error: RAGFlow returned code 100: {message}, ending with the hint of criterion 6.13"
+    }
+  }
+]

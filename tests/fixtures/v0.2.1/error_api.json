@@ -1,0 +1,820 @@
+[
+  {
+    "name": "datasets-internal-server-error",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "datasets-not-found",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "status": 404
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Not Found"
+  },
+  {
+    "name": "datasets-invalid-json",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "text": "<html>Service Unavailable</html>"
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Invalid JSON response from RAGFlow API"
+  },
+  {
+    "name": "datasets-closed-connection",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "close": true
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Failed to connect to RAGFlow API: Server disconnected"
+  },
+  {
+    "name": "datasets-body-is-not-an-object",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": []
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Invalid response format from datasets API"
+  },
+  {
+    "name": "documents-internal-server-error",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "documents-not-found",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": null,
+          "status": 404
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Not Found"
+  },
+  {
+    "name": "documents-invalid-json",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": null,
+          "text": "<html>Service Unavailable</html>"
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Invalid JSON response from RAGFlow API"
+  },
+  {
+    "name": "documents-closed-connection",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": null,
+          "close": true
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Failed to connect to RAGFlow API: Server disconnected"
+  },
+  {
+    "name": "documents-body-is-not-an-object",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": []
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Invalid response format from documents API"
+  },
+  {
+    "name": "chunks-internal-server-error",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "chunks-not-found",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+          "body": null,
+          "status": 404
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Not Found"
+  },
+  {
+    "name": "chunks-invalid-json",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+          "body": null,
+          "text": "<html>Service Unavailable</html>"
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "API Error: Invalid JSON response from RAGFlow API"
+  },
+  {
+    "name": "chunks-closed-connection",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+          "body": null,
+          "close": true
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "API Error: Failed to connect to RAGFlow API: Server disconnected"
+  },
+  {
+    "name": "retrieval-internal-server-error",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "POST",
+          "path": "/api/v1/retrieval",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "retrieval-not-found",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "POST",
+          "path": "/api/v1/retrieval",
+          "body": null,
+          "status": 404
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Not Found"
+  },
+  {
+    "name": "retrieval-invalid-json",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "POST",
+          "path": "/api/v1/retrieval",
+          "body": null,
+          "text": "<html>Service Unavailable</html>"
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "API Error: Invalid JSON response from RAGFlow API"
+  },
+  {
+    "name": "retrieval-closed-connection",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "POST",
+          "path": "/api/v1/retrieval",
+          "body": null,
+          "close": true
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "API Error: Failed to connect to RAGFlow API: Server disconnected"
+  },
+  {
+    "name": "retrieval-body-is-not-an-object",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "POST",
+          "path": "/api/v1/retrieval",
+          "body": []
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/retrieval",
+        "body": {
+          "question": "What is the revenue?",
+          "dataset_ids": [
+            "ds_finance"
+          ],
+          "top_k": 1024,
+          "similarity_threshold": 0.2,
+          "page": 1,
+          "page_size": 10
+        }
+      }
+    ],
+    "text": "API Error: Invalid response format from RAGFlow API"
+  },
+  {
+    "name": "datasets-second-page-fails",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [
+              {
+                "id": "ds_finance",
+                "name": "Finance 2024"
+              }
+            ],
+            "total": 2
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=2&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "datasets-total-is-not-a-number",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [
+              {
+                "id": "ds_finance",
+                "name": "Finance 2024"
+              }
+            ],
+            "total": "two"
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Failed to list datasets: '>=' not supported between instances of 'int' and 'str'",
+    "open": {
+      "criterion": "none yet",
+      "expected": "the port checks the shape of a page (criteria 3.7 to 3.12); a total that is not a number has no rule yet"
+    }
+  },
+  {
+    "name": "documents-second-page-fails",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": [
+                {
+                  "id": "doc_summary_pdf",
+                  "name": "Q4 2024 summary.pdf",
+                  "size": 7
+                }
+              ],
+              "total": 2
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=2&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "documents-total-is-not-a-number",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": [
+                {
+                  "id": "doc_summary_pdf",
+                  "name": "Q4 2024 summary.pdf",
+                  "size": 7
+                }
+              ],
+              "total": "two"
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: Failed to list documents: '>=' not supported between instances of 'int' and 'str'",
+    "open": {
+      "criterion": "none yet",
+      "expected": "the port checks the shape of a page (criteria 3.7 to 3.12); a total that is not a number has no rule yet"
+    }
+  },
+  {
+    "name": "retrieval-document-filter-listing-fails",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "document_name": "Q4 2024 summary.pdf"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "retrieval-by-name-listing-fails",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  },
+  {
+    "name": "documents-by-name-listing-fails",
+    "tool": "ragflow_list_documents_by_name",
+    "arguments": {
+      "dataset_name": "Finance 2024"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": null,
+          "status": 500
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "API Error: RAGFlow API error: Internal Server Error"
+  }
+]

@@ -8,11 +8,17 @@ change to it, and they are the reference of the Rust tests.
 |---|---|---|
 | `not_found_messages.json` | the dataset-not-found message for 25 lists of names | `record_not_found_messages.py` |
 | `validation.json` | what the validators of `common/validation.py` return, one call per line | `record_validation_vectors.py` |
+| `tools_list.json` | the answer to `tools/list`, with the one change to it that Requirement 8 approves (8.9) | `record_tool_text.py` |
+| `ragflow_<tool>.json` (eight files) | for each tool, the text of its calls for the RAGFlow responses that the case names | `record_tool_text.py` |
+| `error_<row>.json` (five files) | for each error row of Table 2 of the spec, the calls that end in that row | `record_tool_text.py` |
+| `sdk_input_validation.json` | the calls that the SDK of v0.2.1 rejects before the tool runs | `record_tool_text.py` |
+| `config/` | the configuration files that the error cases about settings read | |
 
 To record again, from the repository root at commit `ed6c753`:
 
     uv run --locked python tests/fixtures/v0.2.1/record_not_found_messages.py
     uv run --locked python tests/fixtures/v0.2.1/record_validation_vectors.py
+    uv run --locked python tests/fixtures/v0.2.1/record_tool_text.py
 
 `validation.json` gives the answer the Rust server must give. It differs from the output
 of v0.2.1 only where Requirement 8 of the rust-rewrite spec approves a change: a query
@@ -21,3 +27,22 @@ another reason are left out and have unit tests instead: an ID with leading or t
 whitespace (8.6), a boolean or `null` where an integer or a number is due (criterion 4.7),
 an integer beyond 64 bits, and the file separators U+001C to U+001F, which Python trims as
 whitespace and Rust keeps.
+
+The files of `record_tool_text.py` hold one object per call: `tool` and `arguments` as
+sent; `setup` when the call needs a client built from settings or an active session;
+`ragflow`, which names a response set of `../ragflow/` and holds the replies that replace
+those of the set; `requests`, what v0.2.1 sent (method, path, query string, JSON body);
+and `text`, the one content item of the answer, with `is_error` when the SDK flagged the
+call as failed. The recorder drives v0.2.1 through an MCP session in its own process, so
+the SDK checks the arguments as it does for a client: a missing, wrongly typed or
+out-of-range argument is rejected before the tool runs with `Input validation error: ...`,
+which is why those calls are in a file of their own. The recorder stops when v0.2.1 sends
+a request that the case did not script, when an answer has other than one content item,
+or when a text does not start as its row of Table 2 says.
+
+`text` is what v0.2.1 answered. Where the Rust server answers something else, the case
+says so in `difference`, with the criterion that approves it, or in `open`, when the spec
+does not list the difference yet. Two things in the request logs are v0.2.1's and not the
+port's: its HTTP client sends a request a second time when the server closes the
+connection without an answer, and a name lookup lists the datasets up to three times
+before it reports that a dataset is not found.

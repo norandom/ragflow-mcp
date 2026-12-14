@@ -1,0 +1,48 @@
+[
+  {
+    "name": "no-active-session",
+    "tool": "ragflow_reset_session",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "No active session found for dataset ds_finance..."
+  },
+  {
+    "name": "active-session",
+    "tool": "ragflow_reset_session",
+    "arguments": {
+      "dataset_id": "ds_legal"
+    },
+    "setup": {
+      "active_sessions": {
+        "ds_legal": "chat-42"
+      }
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Session reset for dataset ds_legal.... Old session: chat-42"
+  },
+  {
+    "name": "short-id",
+    "tool": "ragflow_reset_session",
+    "arguments": {
+      "dataset_id": "abc"
+    },
+    "setup": {
+      "active_sessions": {
+        "abc": "chat-1"
+      }
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Session reset for dataset abc.... Old session: chat-1"
+  }
+]

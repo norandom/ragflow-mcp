@@ -1,0 +1,67 @@
+[
+  {
+    "name": "documented-shape",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"chunks\": [\n      {\n        \"available\": true,\n        \"content\": \"Total revenue for the fourth quarter of 2024 grew by 12 percent.\",\n        \"docnm_kwd\": \"Q4 2024 summary.docx\",\n        \"document_id\": \"doc_summary_docx\",\n        \"id\": \"chk_1\",\n        \"image_id\": \"\",\n        \"important_keywords\": [\n          \"revenue\",\n          \"fourth quarter\"\n        ],\n        \"tag_kwd\": [],\n        \"positions\": [\n          1\n        ]\n      },\n      {\n        \"available\": true,\n        \"content\": \"Operating costs were flat against the third quarter.\",\n        \"docnm_kwd\": \"Q4 2024 summary.docx\",\n        \"document_id\": \"doc_summary_docx\",\n        \"id\": \"chk_2\",\n        \"image_id\": \"\",\n        \"important_keywords\": [\n          \"operating costs\"\n        ],\n        \"tag_kwd\": [],\n        \"positions\": [\n          2\n        ]\n      }\n    ],\n    \"doc\": {\n      \"chunk_count\": 12,\n      \"create_date\": \"Fri, 01 Nov 2024 00:00:00 GMT\",\n      \"create_time\": 1730419200000,\n      \"created_by\": \"tenant_1\",\n      \"id\": \"doc_summary_docx\",\n      \"knowledgebase_id\": \"ds_finance\",\n      \"location\": \"Q4 2024 summary.docx\",\n      \"name\": \"Q4 2024 summary.docx\",\n      \"parser_config\": {\n        \"chunk_token_count\": 128,\n        \"delimiter\": \"\\n\",\n        \"layout_recognize\": \"DeepDOC\"\n      },\n      \"chunk_method\": \"naive\",\n      \"process_begin_at\": \"Thu, 24 Oct 2024 09:45:27 GMT\",\n      \"process_duration\": 0.54213,\n      \"progress\": 1.0,\n      \"progress_msg\": \"\",\n      \"run\": \"3\",\n      \"size\": 90211,\n      \"source_type\": \"local\",\n      \"status\": \"1\",\n      \"thumbnail\": null,\n      \"token_count\": 2104,\n      \"type\": \"doc\",\n      \"update_date\": \"Wed, 01 Jan 2025 00:00:00 GMT\",\n      \"update_time\": 1735689600000\n    },\n    \"total\": 2\n  }\n}"
+  },
+  {
+    "name": "body-is-not-an-object",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+          "body": []
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "[]"
+  },
+  {
+    "name": "error-body-returned-as-a-result",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": "doc_summary_docx"
+    },
+    "ragflow": {
+      "responses": "documented_v1x_errors.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks"
+      }
+    ],
+    "text": "{\n  \"code\": 102,\n  \"message\": \"you don't own the document doc_summary_docx\"\n}",
+    "difference": {
+      "criterion": "8.10",
+      "expected": "API Error: RAGFlow returned code {code}: {message} (criterion 6.9)"
+    }
+  }
+]

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "url-is-not-text",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {},
+      "config_file": "tests/fixtures/v0.2.1/config/url_number.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Error: 'int' object has no attribute 'startswith'",
+    "open": {
+      "criterion": "none yet",
+      "expected": "Configuration Error: RAGFLOW_BASE_URL in {path} must be a string (task 1.4); needs an entry in Requirement 8"
+    }
+  },
+  {
+    "name": "key-is-not-text",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "setup": {
+      "env": {},
+      "config_file": "tests/fixtures/v0.2.1/config/key_number.json"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Error: 'int' object has no attribute 'strip'",
+    "open": {
+      "criterion": "none yet",
+      "expected": "Configuration Error: RAGFLOW_API_KEY in {path} must be a string (task 1.4); needs an entry in Requirement 8"
+    }
+  }
+]

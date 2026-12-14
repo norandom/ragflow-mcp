@@ -1,0 +1,242 @@
+[
+  {
+    "name": "documented-shape",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [\n    {\n      \"avatar\": \"\",\n      \"chunk_count\": 59,\n      \"create_date\": \"Sat, 14 Sep 2024 01:12:37 GMT\",\n      \"create_time\": 1726276357324,\n      \"created_by\": \"tenant_1\",\n      \"description\": null,\n      \"document_count\": 4,\n      \"embedding_model\": \"BAAI/bge-large-zh-v1.5\",\n      \"id\": \"ds_finance\",\n      \"language\": \"English\",\n      \"name\": \"Finance 2024\",\n      \"parser_id\": \"general\",\n      \"parser_config\": {\n        \"chunk_token_count\": 128,\n        \"delimiter\": \"\\n\",\n        \"layout_recognize\": \"DeepDOC\"\n      },\n      \"permission\": \"me\",\n      \"similarity_threshold\": 0.2,\n      \"status\": \"1\",\n      \"tenant_id\": \"tenant_1\",\n      \"token_num\": 12744,\n      \"update_date\": \"Thu, 10 Oct 2024 04:07:23 GMT\",\n      \"update_time\": 1728533243536,\n      \"keywords_similarity_weight\": 0.7\n    },\n    {\n      \"avatar\": null,\n      \"chunk_count\": 0,\n      \"create_date\": \"Mon, 01 Jan 2024 00:00:00 GMT\",\n      \"create_time\": 1704067200000,\n      \"created_by\": \"tenant_1\",\n      \"description\": \"Contracts and policies\",\n      \"document_count\": 0,\n      \"embedding_model\": \"BAAI/bge-large-zh-v1.5\",\n      \"id\": \"ds_legal\",\n      \"language\": \"English\",\n      \"name\": \"Legal\",\n      \"parser_id\": \"general\",\n      \"parser_config\": {\n        \"chunk_token_count\": 128,\n        \"delimiter\": \"\\n\",\n        \"layout_recognize\": \"DeepDOC\"\n      },\n      \"permission\": \"me\",\n      \"similarity_threshold\": 0.2,\n      \"status\": \"1\",\n      \"tenant_id\": \"tenant_1\",\n      \"token_num\": 0,\n      \"update_date\": \"Mon, 01 Jan 2024 00:00:00 GMT\",\n      \"update_time\": 1704067200000,\n      \"keywords_similarity_weight\": 0.7\n    }\n  ],\n  \"total\": 2\n}"
+  },
+  {
+    "name": "two-pages",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [
+              {
+                "id": "ds_finance",
+                "name": "Finance 2024"
+              }
+            ],
+            "total": 2
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [
+              {
+                "id": "ds_legal",
+                "name": "Legal"
+              }
+            ],
+            "total": 2
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=2&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [\n    {\n      \"id\": \"ds_finance\",\n      \"name\": \"Finance 2024\"\n    },\n    {\n      \"id\": \"ds_legal\",\n      \"name\": \"Legal\"\n    }\n  ],\n  \"total\": 2\n}"
+  },
+  {
+    "name": "one-page-without-total",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [
+              {
+                "id": "ds_finance",
+                "name": "Finance 2024"
+              },
+              {
+                "id": "ds_legal",
+                "name": "Legal"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [\n    {\n      \"id\": \"ds_finance\",\n      \"name\": \"Finance 2024\"\n    },\n    {\n      \"id\": \"ds_legal\",\n      \"name\": \"Legal\"\n    }\n  ],\n  \"total\": 2\n}"
+  },
+  {
+    "name": "page-ends-the-loop-with-a-code",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x_errors.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [],\n  \"total\": 0\n}"
+  },
+  {
+    "name": "page-ends-the-loop-without-a-code",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "data": [
+              {
+                "id": "ds_finance",
+                "name": "Finance 2024"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [],\n  \"total\": 0\n}"
+  },
+  {
+    "name": "data-is-not-a-list",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": {
+              "id": "ds_finance",
+              "name": "Finance 2024"
+            },
+            "total": 1
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [],\n  \"total\": 0\n}"
+  },
+  {
+    "name": "entry-without-a-name",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [
+              {
+                "id": "ds_finance",
+                "name": "Finance 2024"
+              },
+              {
+                "id": "ds_orphan"
+              }
+            ],
+            "total": 2
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [\n    {\n      \"id\": \"ds_finance\",\n      \"name\": \"Finance 2024\"\n    },\n    {\n      \"id\": \"ds_orphan\"\n    }\n  ],\n  \"total\": 2\n}"
+  },
+  {
+    "name": "empty-instance",
+    "tool": "ragflow_list_datasets",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [],
+            "total": 0
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": [],\n  \"total\": 0\n}"
+  }
+]

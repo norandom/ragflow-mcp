@@ -1,0 +1,331 @@
+{
+  "about": "The success shapes that the HTTP API reference of RAGFlow documents for v1.x (infiniflow/ragflow, docs/references/http_api_reference.md on main, read on 2026-12-14). Field names and their order are those of its examples; IDs, names and text are neutral. The replies of a route are given in turn and the last one answers every further request.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets",
+      "body": {
+        "code": 0,
+        "data": [
+          {
+            "avatar": "",
+            "chunk_count": 59,
+            "create_date": "Sat, 14 Sep 2024 01:12:37 GMT",
+            "create_time": 1726276357324,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 4,
+            "embedding_model": "BAAI/bge-large-zh-v1.5",
+            "id": "ds_finance",
+            "language": "English",
+            "name": "Finance 2024",
+            "parser_id": "general",
+            "parser_config": {
+              "chunk_token_count": 128,
+              "delimiter": "\n",
+              "layout_recognize": "DeepDOC"
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 12744,
+            "update_date": "Thu, 10 Oct 2024 04:07:23 GMT",
+            "update_time": 1728533243536,
+            "keywords_similarity_weight": 0.7
+          },
+          {
+            "avatar": null,
+            "chunk_count": 0,
+            "create_date": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "create_time": 1704067200000,
+            "created_by": "tenant_1",
+            "description": "Contracts and policies",
+            "document_count": 0,
+            "embedding_model": "BAAI/bge-large-zh-v1.5",
+            "id": "ds_legal",
+            "language": "English",
+            "name": "Legal",
+            "parser_id": "general",
+            "parser_config": {
+              "chunk_token_count": 128,
+              "delimiter": "\n",
+              "layout_recognize": "DeepDOC"
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Mon, 01 Jan 2024 00:00:00 GMT",
+            "update_time": 1704067200000,
+            "keywords_similarity_weight": 0.7
+          }
+        ],
+        "total": 2
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_finance/documents",
+      "body": {
+        "code": 0,
+        "data": {
+          "docs": [
+            {
+              "chunk_count": 12,
+              "create_date": "Fri, 01 Nov 2024 00:00:00 GMT",
+              "create_time": 1730419200000,
+              "created_by": "tenant_1",
+              "id": "doc_summary_docx",
+              "knowledgebase_id": "ds_finance",
+              "location": "Q4 2024 summary.docx",
+              "name": "Q4 2024 summary.docx",
+              "parser_config": {
+                "chunk_token_count": 128,
+                "delimiter": "\n",
+                "layout_recognize": "DeepDOC"
+              },
+              "chunk_method": "naive",
+              "process_begin_at": "Thu, 24 Oct 2024 09:45:27 GMT",
+              "process_duration": 0.54213,
+              "progress": 1.0,
+              "progress_msg": "",
+              "run": "3",
+              "size": 90211,
+              "source_type": "local",
+              "status": "1",
+              "thumbnail": null,
+              "token_count": 2104,
+              "type": "doc",
+              "update_date": "Wed, 01 Jan 2025 00:00:00 GMT",
+              "update_time": 1735689600000
+            },
+            {
+              "chunk_count": 8,
+              "create_date": "Mon, 14 Oct 2024 09:11:01 GMT",
+              "create_time": 1728897061948,
+              "created_by": "tenant_1",
+              "id": "doc_summary_pdf",
+              "knowledgebase_id": "ds_finance",
+              "location": "Q4 2024 summary.pdf",
+              "name": "Q4 2024 summary.pdf",
+              "parser_config": {
+                "chunk_token_count": 128,
+                "delimiter": "\n",
+                "layout_recognize": "DeepDOC"
+              },
+              "chunk_method": "naive",
+              "process_begin_at": null,
+              "process_duration": 0.0,
+              "progress": 1.0,
+              "progress_msg": "",
+              "run": "3",
+              "size": 7,
+              "source_type": "local",
+              "status": "1",
+              "thumbnail": null,
+              "token_count": 1540,
+              "type": "pdf",
+              "update_date": "Mon, 14 Oct 2024 09:11:01 GMT",
+              "update_time": 1728897061948
+            },
+            {
+              "chunk_count": 40,
+              "create_date": "Tue, 14 Nov 2023 22:13:20 GMT",
+              "create_time": 1700000000000,
+              "created_by": "tenant_1",
+              "id": "doc_annual_pdf",
+              "knowledgebase_id": "ds_finance",
+              "location": "Annual report 2023.pdf",
+              "name": "Annual report 2023.pdf",
+              "parser_config": {
+                "chunk_token_count": 128,
+                "delimiter": "\n",
+                "layout_recognize": "DeepDOC"
+              },
+              "chunk_method": "naive",
+              "process_begin_at": "Wed, 15 Nov 2023 08:02:11 GMT",
+              "process_duration": 12.9031,
+              "progress": 1.0,
+              "progress_msg": "",
+              "run": "3",
+              "size": 482133,
+              "source_type": "local",
+              "status": "1",
+              "thumbnail": null,
+              "token_count": 12055,
+              "type": "pdf",
+              "update_date": "Mon, 01 Jan 2024 00:00:00 GMT",
+              "update_time": 1704067200000
+            },
+            {
+              "chunk_count": 39,
+              "create_date": "Tue, 14 Nov 2023 22:13:20 GMT",
+              "create_time": 1700000000000,
+              "created_by": "tenant_1",
+              "id": "doc_annual_docx",
+              "knowledgebase_id": "ds_finance",
+              "location": "Annual report 2023.docx",
+              "name": "Annual report 2023.docx",
+              "parser_config": {
+                "chunk_token_count": 128,
+                "delimiter": "\n",
+                "layout_recognize": "DeepDOC"
+              },
+              "chunk_method": "naive",
+              "process_begin_at": "Wed, 15 Nov 2023 08:02:11 GMT",
+              "process_duration": 9.4177,
+              "progress": 1.0,
+              "progress_msg": "",
+              "run": "3",
+              "size": 101377,
+              "source_type": "local",
+              "status": "1",
+              "thumbnail": null,
+              "token_count": 9877,
+              "type": "doc",
+              "update_date": "Mon, 01 Jan 2024 00:00:00 GMT",
+              "update_time": 1704067200000
+            }
+          ],
+          "total_datasets": 4
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_finance/documents",
+      "body": {
+        "code": 0,
+        "data": {
+          "docs": [],
+          "total_datasets": 4
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_legal/documents",
+      "body": {
+        "code": 0,
+        "data": {
+          "docs": [],
+          "total_datasets": 0
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks",
+      "body": {
+        "code": 0,
+        "data": {
+          "chunks": [
+            {
+              "available": true,
+              "content": "Total revenue for the fourth quarter of 2024 grew by 12 percent.",
+              "docnm_kwd": "Q4 2024 summary.docx",
+              "document_id": "doc_summary_docx",
+              "id": "chk_1",
+              "image_id": "",
+              "important_keywords": ["revenue", "fourth quarter"],
+              "tag_kwd": [],
+              "positions": [1]
+            },
+            {
+              "available": true,
+              "content": "Operating costs were flat against the third quarter.",
+              "docnm_kwd": "Q4 2024 summary.docx",
+              "document_id": "doc_summary_docx",
+              "id": "chk_2",
+              "image_id": "",
+              "important_keywords": ["operating costs"],
+              "tag_kwd": [],
+              "positions": [2]
+            }
+          ],
+          "doc": {
+            "chunk_count": 12,
+            "create_date": "Fri, 01 Nov 2024 00:00:00 GMT",
+            "create_time": 1730419200000,
+            "created_by": "tenant_1",
+            "id": "doc_summary_docx",
+            "knowledgebase_id": "ds_finance",
+            "location": "Q4 2024 summary.docx",
+            "name": "Q4 2024 summary.docx",
+            "parser_config": {
+              "chunk_token_count": 128,
+              "delimiter": "\n",
+              "layout_recognize": "DeepDOC"
+            },
+            "chunk_method": "naive",
+            "process_begin_at": "Thu, 24 Oct 2024 09:45:27 GMT",
+            "process_duration": 0.54213,
+            "progress": 1.0,
+            "progress_msg": "",
+            "run": "3",
+            "size": 90211,
+            "source_type": "local",
+            "status": "1",
+            "thumbnail": null,
+            "token_count": 2104,
+            "type": "doc",
+            "update_date": "Wed, 01 Jan 2025 00:00:00 GMT",
+            "update_time": 1735689600000
+          },
+          "total": 2
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/retrieval",
+      "body": {
+        "code": 0,
+        "data": {
+          "chunks": [
+            {
+              "content": "Total revenue for the fourth quarter of 2024 grew by 12 percent.",
+              "dataset_id": "ds_finance",
+              "document_id": "doc_summary_docx",
+              "document_keyword": "Q4 2024 summary.docx",
+              "highlight": "Total <em>revenue</em> for the fourth quarter of 2024 grew by 12 percent.",
+              "id": "chk_1",
+              "image_id": "",
+              "important_keywords": ["revenue", "fourth quarter"],
+              "positions": [1],
+              "similarity": 0.9669436601210759,
+              "tag_kwd": [],
+              "term_similarity": 1.0,
+              "vector_similarity": 0.8898122004035864
+            },
+            {
+              "content": "Operating costs were flat against the third quarter.",
+              "dataset_id": "ds_finance",
+              "document_id": "doc_summary_docx",
+              "document_keyword": "Q4 2024 summary.docx",
+              "highlight": "Operating <em>costs</em> were flat against the third quarter.",
+              "id": "chk_2",
+              "image_id": "",
+              "important_keywords": ["operating costs"],
+              "positions": [2],
+              "similarity": 0.8712200434,
+              "tag_kwd": [],
+              "term_similarity": 0.72,
+              "vector_similarity": 0.95
+            }
+          ],
+          "doc_aggs": [
+            {
+              "count": 2,
+              "doc_id": "doc_summary_docx",
+              "doc_name": "Q4 2024 summary.docx"
+            }
+          ],
+          "total": 2
+        }
+      }
+    }
+  ]
+}

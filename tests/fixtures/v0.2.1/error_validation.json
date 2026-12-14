@@ -1,0 +1,347 @@
+[
+  {
+    "name": "unknown-tool",
+    "tool": "no_such_tool",
+    "arguments": {},
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Unknown tool: no_such_tool",
+    "difference": {
+      "criterion": "8.8",
+      "expected": "the SDK answers that the tool is unknown"
+    }
+  },
+  {
+    "name": "documents-with-an-empty-dataset-id",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": ""
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset ID must be a non-empty string"
+  },
+  {
+    "name": "documents-with-a-spaced-dataset-id",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "bad id"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset ID contains invalid characters"
+  },
+  {
+    "name": "documents-with-a-long-dataset-id",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset ID too long (max 100 characters)"
+  },
+  {
+    "name": "chunks-with-a-bad-dataset-id",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "bad id",
+      "document_id": "also bad"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset ID contains invalid characters"
+  },
+  {
+    "name": "chunks-with-an-empty-document-id",
+    "tool": "ragflow_get_chunks",
+    "arguments": {
+      "dataset_id": "ds_finance",
+      "document_id": ""
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Document ID must be a non-empty string"
+  },
+  {
+    "name": "reset-with-a-bad-dataset-id",
+    "tool": "ragflow_reset_session",
+    "arguments": {
+      "dataset_id": "bad id"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset ID contains invalid characters"
+  },
+  {
+    "name": "retrieval-without-dataset-ids",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset IDs list cannot be empty"
+  },
+  {
+    "name": "retrieval-with-a-bad-dataset-id",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "bad id"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset ID contains invalid characters"
+  },
+  {
+    "name": "retrieval-with-an-empty-query",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": ""
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Query must be a non-empty string"
+  },
+  {
+    "name": "retrieval-with-a-short-query",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "a"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Query must be at least 2 characters long"
+  },
+  {
+    "name": "retrieval-with-a-long-query",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Query too long (max 1000 characters)"
+  },
+  {
+    "name": "retrieval-checks-the-dataset-ids-first",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [],
+      "query": "",
+      "page": 0
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset IDs list cannot be empty"
+  },
+  {
+    "name": "retrieval-with-page-zero",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "page": 0
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Page must be a positive integer starting from 1"
+  },
+  {
+    "name": "retrieval-with-a-page-too-high",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "page": 1001
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Page number too high (max 1000)"
+  },
+  {
+    "name": "retrieval-with-page-size-zero",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "page_size": 0
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Page size must be a positive integer"
+  },
+  {
+    "name": "retrieval-with-a-page-size-too-large",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "page_size": 101
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Page size too large (max 100)"
+  },
+  {
+    "name": "retrieval-with-a-threshold-above-one",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "similarity_threshold": 1.5
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Similarity threshold must be between 0.0 and 1.0"
+  },
+  {
+    "name": "retrieval-with-top-k-zero",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "top_k": 0
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: top_k must be a positive integer"
+  },
+  {
+    "name": "retrieval-with-a-top-k-too-large",
+    "tool": "ragflow_retrieval",
+    "arguments": {
+      "dataset_ids": [
+        "ds_finance"
+      ],
+      "query": "What is the revenue?",
+      "top_k": 10001
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: top_k too large (max 10000)"
+  },
+  {
+    "name": "retrieval-by-name-without-dataset-names",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset names list cannot be empty"
+  },
+  {
+    "name": "retrieval-by-name-with-an-empty-query",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024"
+      ],
+      "query": ""
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Validation Error: Query must be a non-empty string"
+  },
+  {
+    "name": "documents-by-name-with-an-empty-name",
+    "tool": "ragflow_list_documents_by_name",
+    "arguments": {
+      "dataset_name": ""
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset name must be a non-empty string"
+  },
+  {
+    "name": "documents-by-name-with-a-long-name",
+    "tool": "ragflow_list_documents_by_name",
+    "arguments": {
+      "dataset_name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [],
+    "text": "Validation Error: Dataset name too long (max 200 characters)"
+  }
+]

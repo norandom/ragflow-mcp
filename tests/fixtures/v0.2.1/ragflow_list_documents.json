@@ -1,0 +1,252 @@
+[
+  {
+    "name": "documented-shape",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=2&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [\n      {\n        \"chunk_count\": 12,\n        \"create_date\": \"Fri, 01 Nov 2024 00:00:00 GMT\",\n        \"create_time\": 1730419200000,\n        \"created_by\": \"tenant_1\",\n        \"id\": \"doc_summary_docx\",\n        \"knowledgebase_id\": \"ds_finance\",\n        \"location\": \"Q4 2024 summary.docx\",\n        \"name\": \"Q4 2024 summary.docx\",\n        \"parser_config\": {\n          \"chunk_token_count\": 128,\n          \"delimiter\": \"\\n\",\n          \"layout_recognize\": \"DeepDOC\"\n        },\n        \"chunk_method\": \"naive\",\n        \"process_begin_at\": \"Thu, 24 Oct 2024 09:45:27 GMT\",\n        \"process_duration\": 0.54213,\n        \"progress\": 1.0,\n        \"progress_msg\": \"\",\n        \"run\": \"3\",\n        \"size\": 90211,\n        \"source_type\": \"local\",\n        \"status\": \"1\",\n        \"thumbnail\": null,\n        \"token_count\": 2104,\n        \"type\": \"doc\",\n        \"update_date\": \"Wed, 01 Jan 2025 00:00:00 GMT\",\n        \"update_time\": 1735689600000\n      },\n      {\n        \"chunk_count\": 8,\n        \"create_date\": \"Mon, 14 Oct 2024 09:11:01 GMT\",\n        \"create_time\": 1728897061948,\n        \"created_by\": \"tenant_1\",\n        \"id\": \"doc_summary_pdf\",\n        \"knowledgebase_id\": \"ds_finance\",\n        \"location\": \"Q4 2024 summary.pdf\",\n        \"name\": \"Q4 2024 summary.pdf\",\n        \"parser_config\": {\n          \"chunk_token_count\": 128,\n          \"delimiter\": \"\\n\",\n          \"layout_recognize\": \"DeepDOC\"\n        },\n        \"chunk_method\": \"naive\",\n        \"process_begin_at\": null,\n        \"process_duration\": 0.0,\n        \"progress\": 1.0,\n        \"progress_msg\": \"\",\n        \"run\": \"3\",\n        \"size\": 7,\n        \"source_type\": \"local\",\n        \"status\": \"1\",\n        \"thumbnail\": null,\n        \"token_count\": 1540,\n        \"type\": \"pdf\",\n        \"update_date\": \"Mon, 14 Oct 2024 09:11:01 GMT\",\n        \"update_time\": 1728897061948\n      },\n      {\n        \"chunk_count\": 40,\n        \"create_date\": \"Tue, 14 Nov 2023 22:13:20 GMT\",\n        \"create_time\": 1700000000000,\n        \"created_by\": \"tenant_1\",\n        \"id\": \"doc_annual_pdf\",\n        \"knowledgebase_id\": \"ds_finance\",\n        \"location\": \"Annual report 2023.pdf\",\n        \"name\": \"Annual report 2023.pdf\",\n        \"parser_config\": {\n          \"chunk_token_count\": 128,\n          \"delimiter\": \"\\n\",\n          \"layout_recognize\": \"DeepDOC\"\n        },\n        \"chunk_method\": \"naive\",\n        \"process_begin_at\": \"Wed, 15 Nov 2023 08:02:11 GMT\",\n        \"process_duration\": 12.9031,\n        \"progress\": 1.0,\n        \"progress_msg\": \"\",\n        \"run\": \"3\",\n        \"size\": 482133,\n        \"source_type\": \"local\",\n        \"status\": \"1\",\n        \"thumbnail\": null,\n        \"token_count\": 12055,\n        \"type\": \"pdf\",\n        \"update_date\": \"Mon, 01 Jan 2024 00:00:00 GMT\",\n        \"update_time\": 1704067200000\n      },\n      {\n        \"chunk_count\": 39,\n        \"create_date\": \"Tue, 14 Nov 2023 22:13:20 GMT\",\n        \"create_time\": 1700000000000,\n        \"created_by\": \"tenant_1\",\n        \"id\": \"doc_annual_docx\",\n        \"knowledgebase_id\": \"ds_finance\",\n        \"location\": \"Annual report 2023.docx\",\n        \"name\": \"Annual report 2023.docx\",\n        \"parser_config\": {\n          \"chunk_token_count\": 128,\n          \"delimiter\": \"\\n\",\n          \"layout_recognize\": \"DeepDOC\"\n        },\n        \"chunk_method\": \"naive\",\n        \"process_begin_at\": \"Wed, 15 Nov 2023 08:02:11 GMT\",\n        \"process_duration\": 9.4177,\n        \"progress\": 1.0,\n        \"progress_msg\": \"\",\n        \"run\": \"3\",\n        \"size\": 101377,\n        \"source_type\": \"local\",\n        \"status\": \"1\",\n        \"thumbnail\": null,\n        \"token_count\": 9877,\n        \"type\": \"doc\",\n        \"update_date\": \"Mon, 01 Jan 2024 00:00:00 GMT\",\n        \"update_time\": 1704067200000\n      }\n    ],\n    \"total\": 4\n  }\n}"
+  },
+  {
+    "name": "empty-dataset",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_legal"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_legal/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [],\n    \"total\": 0\n  }\n}"
+  },
+  {
+    "name": "total-inside-data",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": [
+                {
+                  "id": "doc_summary_pdf",
+                  "name": "Q4 2024 summary.pdf",
+                  "size": 7
+                }
+              ],
+              "total": 1
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [\n      {\n        \"id\": \"doc_summary_pdf\",\n        \"name\": \"Q4 2024 summary.pdf\",\n        \"size\": 7\n      }\n    ],\n    \"total\": 1\n  }\n}"
+  },
+  {
+    "name": "total-at-the-top-level",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": [
+                {
+                  "id": "doc_summary_pdf",
+                  "name": "Q4 2024 summary.pdf",
+                  "size": 7
+                }
+              ]
+            },
+            "total": 1
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [\n      {\n        \"id\": \"doc_summary_pdf\",\n        \"name\": \"Q4 2024 summary.pdf\",\n        \"size\": 7\n      }\n    ],\n    \"total\": 1\n  }\n}"
+  },
+  {
+    "name": "two-pages",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": [
+                {
+                  "id": "doc_summary_pdf",
+                  "name": "Q4 2024 summary.pdf",
+                  "size": 7
+                }
+              ],
+              "total": 2
+            }
+          }
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": [
+                {
+                  "id": "doc_summary_docx",
+                  "name": "Q4 2024 summary.docx",
+                  "size": 90211
+                }
+              ],
+              "total": 2
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=2&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [\n      {\n        \"id\": \"doc_summary_pdf\",\n        \"name\": \"Q4 2024 summary.pdf\",\n        \"size\": 7\n      },\n      {\n        \"id\": \"doc_summary_docx\",\n        \"name\": \"Q4 2024 summary.docx\",\n        \"size\": 90211\n      }\n    ],\n    \"total\": 2\n  }\n}"
+  },
+  {
+    "name": "page-ends-the-loop-with-a-code",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x_errors.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [],\n    \"total\": 0\n  }\n}"
+  },
+  {
+    "name": "docs-is-not-a-list",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": {
+              "docs": "Q4 2024 summary.docx"
+            }
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [],\n    \"total\": 0\n  }\n}"
+  },
+  {
+    "name": "data-is-not-an-object",
+    "tool": "ragflow_list_documents",
+    "arguments": {
+      "dataset_id": "ds_finance"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets/ds_finance/documents",
+          "body": {
+            "code": 0,
+            "data": []
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets/ds_finance/documents",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "{\n  \"code\": 0,\n  \"data\": {\n    \"docs\": [],\n    \"total\": 0\n  }\n}"
+  }
+]

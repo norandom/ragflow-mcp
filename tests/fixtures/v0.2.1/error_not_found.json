@@ -1,0 +1,210 @@
+[
+  {
+    "name": "retrieval-by-name",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Missing"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Dataset 'Missing' not found. Available datasets: ['finance 2024', 'legal']"
+  },
+  {
+    "name": "retrieval-by-name-with-two-names",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Finance 2024",
+        "Missing"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Dataset 'Missing' not found. Available datasets: ['finance 2024', 'legal']"
+  },
+  {
+    "name": "retrieval-by-name-with-a-quote",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "it's"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Dataset 'it's' not found. Available datasets: ['finance 2024', 'legal']"
+  },
+  {
+    "name": "retrieval-by-name-in-an-empty-instance",
+    "tool": "ragflow_retrieval_by_name",
+    "arguments": {
+      "dataset_names": [
+        "Missing"
+      ],
+      "query": "What is the revenue?"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [],
+            "total": 0
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Dataset 'Missing' not found"
+  },
+  {
+    "name": "documents-by-name",
+    "tool": "ragflow_list_documents_by_name",
+    "arguments": {
+      "dataset_name": "Missing"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json"
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Dataset 'Missing' not found. Available datasets: ['finance 2024', 'legal']"
+  },
+  {
+    "name": "documents-by-name-in-an-empty-instance",
+    "tool": "ragflow_list_documents_by_name",
+    "arguments": {
+      "dataset_name": "Missing"
+    },
+    "ragflow": {
+      "responses": "documented_v1x.json",
+      "overrides": [
+        {
+          "method": "GET",
+          "path": "/api/v1/datasets",
+          "body": {
+            "code": 0,
+            "data": [],
+            "total": 0
+          }
+        }
+      ]
+    },
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/datasets",
+        "query": "page=1&page_size=100"
+      }
+    ],
+    "text": "Dataset 'Missing' not found"
+  }
+]
