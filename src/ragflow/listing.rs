@@ -3,6 +3,10 @@
 //! [`RagflowClient::list_datasets`] reads the pages of the dataset listing one after the
 //! other, as v0.2.1 does, until one of the conditions of criterion 3.7 ends the listing, and
 //! refreshes the dataset cache with what it collected (criterion 5.7).
+//!
+//! [`RagflowClient::list_documents`] reads the pages of the document listing of a dataset
+//! the same way, until one of the conditions of criterion 3.9 ends the listing, and
+//! [`RagflowClient::get_document_chunks`] returns the chunks of a document as received.
 
 use reqwest::Method;
 use serde_json::Value;
@@ -18,7 +22,10 @@ const PAGE_SIZE: &str = "100";
 const DATASETS: &str = "/api/v1/datasets";
 /// The last page of the dataset listing that is read; the listing ends after it
 /// (criterion 3.7).
-const LAST_PAGE: u64 = 200;
+const LAST_DATASET_PAGE: u64 = 200;
+/// The last page of the document listing that is read; the listing ends after it
+/// (criterion 3.9).
+const LAST_DOCUMENT_PAGE: u64 = 1000;
 
 impl RagflowClient {
     /// Lists every dataset of the instance and refreshes the dataset cache with the names
@@ -105,8 +112,10 @@ impl RagflowClient {
                     }
                 }
             }
-            if page > LAST_PAGE {
-                tracing::warn!("Reached maximum page limit ({LAST_PAGE}) for datasets listing");
+            if page > LAST_DATASET_PAGE {
+                tracing::warn!(
+                    "Reached maximum page limit ({LAST_DATASET_PAGE}) for datasets listing"
+                );
                 break;
             }
             page += 1;
@@ -128,6 +137,136 @@ impl RagflowClient {
         }
         let total = datasets.len();
         Ok(serde_json::json!({ "code": 0, "data": datasets, "total": total }))
+    }
+
+    /// Lists every document of a dataset.
+    ///
+    /// The pages are asked for with `page` from 1 and `page_size` 100. The listing ends at
+    /// the first of these (criterion 3.9): a page whose `code` is not 0, a page whose `data`
+    /// is not an object or whose `data.docs` is not an array, an empty page, a number of
+    /// collected documents that reaches the `total` of the first page, and the 1001st page.
+    /// That `total` is read from `data.total` and else from the top level; missing on both
+    /// levels, it is unknown, so that the listing goes on to an empty page (criterion 3.10).
+    ///
+    /// A page that ends the listing through its `code`, `data` or `docs` is logged as an
+    /// error, and the documents collected so far come back under `code` 0 instead of failing
+    /// the call (criterion 3.11): `{"code": 0, "data": {"docs": [document, ...], "total":
+    /// <number of items>}}`, every document as received.
+    ///
+    /// The caller gives the ID as validated text.
+    ///
+    /// # Errors
+    ///
+    /// - [`ToolError::Api`] with `Invalid response format from documents API` for an answer
+    ///   that is JSON but not an object (criterion 3.12).
+    /// - [`ToolError::Api`] with `Failed to list documents: total is not a number` for a
+    ///   `total` that is neither a number nor missing, once a document was collected from
+    ///   the first page. v0.2.1 fails the listing with an API error for it too.
+    /// - The errors of [`Self::request`].
+    pub async fn list_documents(&self, dataset_id: &str) -> Result<Value, ToolError> {
+        let endpoint = format!("/api/v1/datasets/{dataset_id}/documents");
+        let mut documents: Vec<Value> = Vec::new();
+        let mut page: u64 = 1;
+        // The `total` of the first page, read once; `None` until a page passed its checks.
+        let mut first_total: Option<Value> = None;
+
+        loop {
+            let page_number = page.to_string();
+            let result = self
+                .request(
+                    Method::GET,
+                    &endpoint,
+                    None,
+                    &[("page", &page_number), ("page_size", PAGE_SIZE)],
+                )
+                .await?;
+            if !result.is_object() {
+                return Err(ToolError::Api(
+                    "Invalid response format from documents API".to_owned(),
+                ));
+            }
+            if !code_is_zero(result.get("code")) {
+                tracing::error!(
+                    "Failed to list documents: code={}, message={}",
+                    shown(result.get("code"), "null"),
+                    redact(&shown(result.get("message"), "Unknown error"))
+                );
+                break;
+            }
+            // A page without `data` is an empty page, as v0.2.1 reads it.
+            let data = match result.get("data") {
+                None => None,
+                Some(data @ Value::Object(_)) => Some(data),
+                // v0.2.1 logs this one at WARNING; criterion 3.11 asks for an error.
+                Some(_) => {
+                    tracing::error!("Invalid data format on page {page}");
+                    break;
+                }
+            };
+            let page_items: &[Value] = match data.and_then(|data| data.get("docs")) {
+                None => &[],
+                Some(Value::Array(items)) => items,
+                Some(_) => {
+                    tracing::error!("Invalid docs format on page {page}");
+                    break;
+                }
+            };
+            if first_total.is_none() {
+                first_total = Some(documents_total(&result));
+            }
+            if page_items.is_empty() {
+                break;
+            }
+            documents.extend_from_slice(page_items);
+            if let Some(total) = &first_total {
+                match number(total) {
+                    // Unknown: the listing goes on to an empty page (criterion 3.10).
+                    None if total.is_null() => {}
+                    Some(count) if (documents.len() as f64) >= count => break,
+                    Some(_) => {}
+                    // v0.2.1 fails the listing for a `total` it cannot compare with a count.
+                    None => {
+                        return Err(ToolError::Api(
+                            "Failed to list documents: total is not a number".to_owned(),
+                        ));
+                    }
+                }
+            }
+            if page > LAST_DOCUMENT_PAGE {
+                tracing::warn!(
+                    "Reached maximum page limit ({LAST_DOCUMENT_PAGE}) for documents listing"
+                );
+                break;
+            }
+            page += 1;
+        }
+
+        tracing::info!(
+            "Retrieved {} documents for dataset {}...",
+            documents.len(),
+            id_prefix(dataset_id)
+        );
+        let total = documents.len();
+        Ok(serde_json::json!({ "code": 0, "data": { "docs": documents, "total": total } }))
+    }
+
+    /// Requests the chunks of a document and returns the answer as received, whatever its
+    /// shape: the documented `{"code": 0, "data": {"chunks": [...], "doc": {...}, "total": n}}`
+    /// as well as a body whose `code` is not 0 (criterion 3.13). The tool that calls this
+    /// decides what such a body means for the caller.
+    ///
+    /// The caller gives both IDs as validated text.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::request`].
+    pub async fn get_document_chunks(
+        &self,
+        dataset_id: &str,
+        document_id: &str,
+    ) -> Result<Value, ToolError> {
+        let endpoint = format!("/api/v1/datasets/{dataset_id}/documents/{document_id}/chunks");
+        self.request(Method::GET, &endpoint, None, &[]).await
     }
 }
 
@@ -159,6 +298,42 @@ fn shown(value: Option<&Value>, missing: &str) -> String {
     }
 }
 
+/// The `total` a document listing compares its count with, read from a page as v0.2.1
+/// reads it from the first one: `data.total`, or else the `total` of the top level when
+/// `data.total` is missing or counts as false, which 0 does. Missing on both levels is
+/// unknown.
+fn documents_total(result: &Value) -> Value {
+    result
+        .get("data")
+        .and_then(|data| data.get("total"))
+        .filter(|total| truthy(total))
+        .or_else(|| result.get("total"))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+/// Whether v0.2.1 reads the value as true in `a or b`: anything but `null`, `false`, 0, an
+/// empty text, an empty array and an empty object.
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(number) => number.as_f64().is_some_and(|value| value != 0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(entries) => !entries.is_empty(),
+    }
+}
+
+/// The first ten characters of an ID, as v0.2.1 writes them into a log line.
+fn id_prefix(id: &str) -> &str {
+    let end = id
+        .char_indices()
+        .nth(10)
+        .map_or(id.len(), |(index, _)| index);
+    &id[..end]
+}
+
 /// The names and IDs a listing puts into the cache: those of every dataset that holds both
 /// as text. A dataset without them stays in the listing and out of the cache.
 fn cached_entries(datasets: &[Value]) -> Vec<(String, String)> {
@@ -176,7 +351,7 @@ fn cached_entries(datasets: &[Value]) -> Vec<(String, String)> {
 mod tests {
     use serde_json::json;
 
-    use super::{cached_entries, code_is_zero, number};
+    use super::{cached_entries, code_is_zero, documents_total, number};
 
     #[test]
     fn counts_the_number_zero_and_false_as_the_code_of_a_good_page() {
@@ -225,5 +400,47 @@ mod tests {
             cached_entries(&datasets),
             vec![("Finance".to_owned(), "ds1".to_owned())]
         );
+    }
+
+    #[test]
+    fn reads_the_total_of_a_document_page_as_v0_2_1_does() {
+        // Inside `data`, and else at the top level.
+        assert_eq!(documents_total(&json!({"data": {"total": 60}})), json!(60));
+        assert_eq!(
+            documents_total(&json!({"data": {"docs": []}, "total": 1})),
+            json!(1)
+        );
+        // Inside `data` wins over the top level.
+        assert_eq!(
+            documents_total(&json!({"data": {"total": 2}, "total": 1})),
+            json!(2)
+        );
+        // A value that counts as false inside `data` gives way to the top level; 0 does.
+        for false_value in [
+            json!(0),
+            json!(0.0),
+            json!(false),
+            json!(""),
+            json!(null),
+            json!([]),
+            json!({}),
+        ] {
+            let page = json!({"data": {"total": false_value}, "total": 5});
+            assert_eq!(
+                documents_total(&page),
+                json!(5),
+                "{false_value} inside `data`"
+            );
+        }
+        // Missing on both levels is unknown, also behind a `total` of 0.
+        for page in [
+            json!({}),
+            json!({"data": {}}),
+            json!({"data": []}),
+            json!({"data": {"total": 0}}),
+            json!({"total": null}),
+        ] {
+            assert_eq!(documents_total(&page), json!(null), "{page}");
+        }
     }
 }

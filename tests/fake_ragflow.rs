@@ -116,7 +116,7 @@ impl State {
         match (request.method.as_str(), segments.as_slice()) {
             ("GET", ["api", "v1", "datasets"]) => self.list_datasets(request),
             ("GET", ["api", "v1", "datasets", dataset, "documents"]) => {
-                self.list_documents(dataset)
+                self.list_documents(dataset, request)
             }
             (
                 "GET",
@@ -147,12 +147,12 @@ impl State {
         )
     }
 
-    fn list_documents(&self, dataset: &str) -> Reply {
+    fn list_documents(&self, dataset: &str, request: &RecordedRequest) -> Reply {
         let instance = self.instance.lock().expect("instance poisoned");
         match instance.documents.get(dataset) {
             Some(documents) => Reply::json(
                 200,
-                &json!({"code": 0, "data": {"docs": documents, "total": documents.len()}}),
+                &json!({"code": 0, "data": {"docs": page(documents, request), "total": documents.len()}}),
             ),
             None => Reply::json(
                 404,
@@ -492,6 +492,41 @@ mod tests {
             missing.json::<serde_json::Value>().await.expect("JSON")["code"],
             102
         );
+    }
+
+    #[tokio::test]
+    async fn serves_the_scripted_document_pages() {
+        let fake = FakeRagflow::start();
+        let mut instance = Instance::default();
+        instance.documents.insert(
+            "ds1".to_owned(),
+            (0..150)
+                .map(|n| json!({"id": format!("doc{n}"), "name": "One document"}))
+                .collect(),
+        );
+        fake.serve(instance);
+        let second = get(&format!(
+            "{}/api/v1/datasets/ds1/documents?page=2&page_size=100",
+            fake.base_url()
+        ))
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .expect("JSON");
+        assert_eq!(second["data"]["total"], 150);
+        assert_eq!(second["data"]["docs"][0]["id"], "doc100");
+        assert_eq!(second["data"]["docs"].as_array().map(Vec::len), Some(50));
+
+        let beyond = get(&format!(
+            "{}/api/v1/datasets/ds1/documents?page=3&page_size=100",
+            fake.base_url()
+        ))
+        .await
+        .json::<serde_json::Value>()
+        .await
+        .expect("JSON");
+        assert_eq!(beyond["data"]["docs"], json!([]));
+        assert_eq!(beyond["data"]["total"], 150);
     }
 
     #[tokio::test]
