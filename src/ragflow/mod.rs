@@ -1,9 +1,12 @@
-//! The RAGFlow client: the HTTP transport every call goes through.
+//! The RAGFlow client: the HTTP transport every call goes through, and its operations.
 //!
 //! [`RagflowClient`] holds the one HTTP client of the process, with the headers and the
-//! timeouts of v0.2.1, and [`RagflowClient::request`] sends one request and returns the
-//! answer as JSON or as a [`ToolError`].
+//! timeouts of v0.2.1, and the dataset cache that a listing refreshes (criterion 5.7).
+//! [`RagflowClient::request`] sends one request and returns the answer as JSON or as a
+//! [`ToolError`]. The operations that build on it are in [`listing`], [`lookup`] and
+//! [`retrieval`].
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use reqwest::header::{
@@ -13,6 +16,7 @@ use reqwest::header::{
 use reqwest::{Client, Method, StatusCode};
 use serde_json::Value;
 
+use crate::cache::DatasetCache;
 use crate::error::ToolError;
 use crate::validation::redact;
 
@@ -34,12 +38,15 @@ const CF_ACCESS_CLIENT_SECRET: HeaderName = HeaderName::from_static("cf-access-c
 /// The client of one RAGFlow instance.
 ///
 /// It holds the one HTTP client of the process, so that every request carries the same
-/// headers and an open connection is used again.
+/// headers and an open connection is used again, and the dataset cache that a listing
+/// refreshes.
 #[derive(Debug)]
 pub struct RagflowClient {
     http: Client,
     /// The base URL of the instance without its trailing slashes.
     base_url: String,
+    /// Dataset IDs by name, as the last dataset listing reported them.
+    cache: Arc<DatasetCache>,
 }
 
 impl RagflowClient {
@@ -90,6 +97,7 @@ impl RagflowClient {
         Ok(Self {
             http,
             base_url: base_url.trim_end_matches('/').to_owned(),
+            cache: Arc::new(DatasetCache::new()),
         })
     }
 
@@ -132,6 +140,11 @@ impl RagflowClient {
         }
         serde_json::from_slice(&body)
             .map_err(|_| ToolError::Api("Invalid JSON response from RAGFlow API".to_owned()))
+    }
+
+    /// The dataset cache that a listing refreshes (criterion 5.7) and a name lookup reads.
+    pub fn cache(&self) -> &DatasetCache {
+        self.cache.as_ref()
     }
 }
 

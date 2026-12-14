@@ -287,6 +287,24 @@ impl FakeRagflow {
         self.http.route(method, path, move |_| reply.clone());
     }
 
+    /// Answers requests with that method and path with these JSON bodies, in the order of
+    /// the requests and with status 200; once the list is used up, the last body again.
+    pub fn script(&self, method: &str, path: &str, bodies: &[Json]) {
+        assert!(!bodies.is_empty(), "a script needs a body");
+        let remaining = Arc::new(Mutex::new(bodies.to_vec()));
+        self.http.route(method, path, move |_| {
+            let body = {
+                let mut remaining = remaining.lock().expect("scripted bodies poisoned");
+                if remaining.len() > 1 {
+                    remaining.remove(0)
+                } else {
+                    remaining[0].clone()
+                }
+            };
+            Reply::json(200, &body)
+        });
+    }
+
     /// Answers with that status and no body.
     pub fn fail_with_status(&self, method: &str, path: &str, status: u16) {
         self.reply_to(method, path, Reply::text(status, ""));
@@ -620,6 +638,28 @@ mod tests {
             body,
             json!({"code": 100, "message": "Dataset service is down"})
         );
+    }
+
+    #[tokio::test]
+    async fn answers_with_the_scripted_bodies_in_order() {
+        let fake = FakeRagflow::start();
+        let first = json!({"code": 0, "data": [1], "total": 2});
+        let last = json!({"code": 0, "data": [2], "total": 2});
+        fake.script("GET", "/api/v1/datasets", &[first.clone(), last.clone()]);
+
+        let mut bodies = Vec::new();
+        for _ in 0..3 {
+            bodies.push(
+                get(&format!("{}/api/v1/datasets", fake.base_url()))
+                    .await
+                    .json::<serde_json::Value>()
+                    .await
+                    .expect("JSON"),
+            );
+        }
+
+        assert_eq!(bodies, [first, last.clone(), last]);
+        assert_eq!(fake.requests_to("GET", "/api/v1/datasets").len(), 3);
     }
 
     #[tokio::test]
