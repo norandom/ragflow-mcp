@@ -63,3 +63,34 @@ jobs:
         COVERAGE_PATH: .
         MINIMUM_GREEN: 80
         MINIMUM_ORANGE: 60
+
+  rust:
+    name: Rust (${{ matrix.os }})
+    # GitHub-only: installs the pinned Rust toolchain on three systems.
+    # Gitea (github.server_url != github.com) skips and runs the Python job only.
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Reads rust-toolchain.toml: the channel and its components.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build the release binary
+        run: cargo build --release --locked

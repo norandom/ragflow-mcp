@@ -214,8 +214,9 @@ owner's instance next to the shapes documented for v1.x.
 | `cargo-llvm-cov` | 0.9.4 | coverage for CI |
 | `cargo-audit` / `cargo-deny` | 0.23.0 / 0.22.3 | RustSec advisory checks |
 
-- `rmcp` features used: `base64`, `macros`, `server`, `transport-io`, `schemars`. Its defaults are
-  `base64, chrono, macros, server`.
+- `rmcp` features used: `base64`, `macros`, `server`, `schemars`. Its defaults are
+  `base64, chrono, macros, server`; `server` implies `schemars` and `transport-async-rw`. The crate
+  has no `transport-io` feature (corrected 2026-12-14, task 1.1).
 - RUSTSEC-2026-0543 (issued 2026-11-17): `chrono` is unmaintained and has no patched version. With
   `default-features = false` and the features above, `cargo tree -i chrono` on a scratch manifest
   reports no such package. `rmcp` itself depends on `jiff`.
@@ -263,7 +264,8 @@ program.
   targeted crate over a DSPy counterpart (2026-12-07).
 - **Alternatives**: drop deepening; keep a Python side process; a DSPy counterpart (`dspy-rs`,
   `dsrust`); a provider client crate; `reqwest` directly.
-- **Selected**: `async-openai` 0.43 with its `chat-completion` feature, on the shared HTTP client,
+- **Selected**: `async-openai` 0.43 with its default features (its only feature is `rustls`; there
+  is no `chat-completion` feature: corrected 2026-12-14, task 1.1), on the shared HTTP client,
   with a JSON-schema response format for the answer. Each pass makes two calls, analyze and
   refine, with the inputs built by the truncation rules in v0.2.1. The crate is used in
   `deepening/llm.rs` only, behind the `Provider` trait.
@@ -381,7 +383,7 @@ Decided on 2026-12-08; the outcomes are in `design.md`, section Decisions.
 | 8 | Add a license and publish to crates.io | No (superseded 2026-12-08: MIT license, still no crates.io; decision 8) |
 | 9 | Keep publishing releases to Gitea | Yes (superseded 2026-12-08 by decision 17: nothing on Gitea from cutover on) |
 | 10 | Reranking fails on the RAGFlow side: report the failure, or retry without reranking | Report it (criterion 6.14) |
-| 11 | Crate for the provider calls: `async-openai`, or `reqwest` with no added crate | `async-openai`, chat-completion feature only |
+| 11 | Crate for the provider calls: `async-openai`, or `reqwest` with no added crate | `async-openai`, default features only |
 | 12 | Who corrects the rerank model's base URL in RAGFlow, if the live run confirms it | The owner, in RAGFlow's model settings |
 | 13 | Call a rerank provider directly from the server if RAGFlow's reranking stays broken | No; a separate spec (superseded 2026-12-08: yes, if needed, as an addendum to this spec; decision 13) |
 

@@ -49,14 +49,14 @@ else needs a line in this table.
 
 | Crate | Version at 2026-12-07 | Features |
 |---|---|---|
-| `rmcp` | 3.12.1 | `default-features = false`, `base64`, `macros`, `server`, `transport-io`, `schemars` |
+| `rmcp` | 3.12.1 | `default-features = false`, `base64`, `macros`, `server`, `schemars` (`server` implies `schemars` and `transport-async-rw`; the crate has no `transport-io` feature) |
 | `reqwest` | 0.13.5 | `json`, default TLS (rustls); the client is built with the trust store of the operating system and with proxies disabled (task 2.1 confirms the feature names of 0.13.5) |
 | `tokio` | 1.54.1 | `rt-multi-thread`, `macros`, `io-std`, `signal` |
 | `serde` | 1.0.229 | `derive` |
 | `serde_json` | 1.0.157 | `preserve_order`, `float_roundtrip` |
 | `thiserror` | 2.0.21 | |
 | `tracing`, `tracing-subscriber` | 0.1.44, 0.3.23 | `env-filter`, `fmt` |
-| `async-openai` | 0.43.0 | `chat-completion`, default `rustls` kept; the two provider calls of deepening only |
+| `async-openai` | 0.43.0 | default features (`rustls`, its only feature; there is no `chat-completion` feature); the two provider calls of deepening only |
 
 `async-openai` is the targeted crate the owner asked for in place of a DSPy counterpart. It adds
 10 packages and no `chrono` (`research.md`, section 3). Without it the same two calls go over

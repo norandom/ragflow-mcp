@@ -1,0 +1,36 @@
+[package]
+name = "ragflow-claude-mcp"
+version = "0.3.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+description = "Connect Claude Desktop and other MCP clients to RAGFlow"
+readme = "README.md"
+publish = false
+
+# Dependency versions and features follow the table in
+# .kiro/specs/rust-rewrite/design.md; Cargo.lock pins them.
+
+[dependencies]
+rmcp = { version = "3.12.1", default-features = false, features = [
+    "base64",
+    "macros",
+    "server",
+    "schemars",
+] }
+reqwest = { version = "0.13.5", features = ["json"] }
+tokio = { version = "1.54.1", features = [
+    "rt-multi-thread",
+    "macros",
+    "io-std",
+    "signal",
+] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order", "float_roundtrip"] }
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+async-openai = "0.43.0"
+
+[dev-dependencies]
+wiremock = "0.6.5"

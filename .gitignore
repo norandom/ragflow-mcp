@@ -16,3 +16,6 @@ config.json
 # Documentation and project files
 docs/
 CLAUDE.md
+
+# Rust build output
+/target/
