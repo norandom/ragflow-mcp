@@ -348,8 +348,8 @@ mod tests {
 
     use serde_json::json;
 
+    use super::common::FakeHttp;
     use super::{FakeRagflow, Instance, query_param};
-    use crate::common::FakeHttp;
 
     const KEY: &str = "test-key-0123456789";
 
