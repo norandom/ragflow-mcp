@@ -47,6 +47,9 @@ pub struct RagflowClient {
     base_url: String,
     /// Dataset IDs by name, as the last dataset listing reported them.
     cache: Arc<DatasetCache>,
+    /// The reranking model of `RAGFLOW_DEFAULT_RERANK`, which a retrieval with `use_rerank`
+    /// sends as `rerank_id` (criterion 6.3); `None` when none is configured.
+    default_rerank: Option<String>,
 }
 
 impl RagflowClient {
@@ -54,7 +57,8 @@ impl RagflowClient {
     ///
     /// `cf_access` holds the client ID and the secret of a Cloudflare Access service token,
     /// as the settings do. Its two headers are sent only while both values are non-empty
-    /// (criterion 2.12).
+    /// (criterion 2.12). The client starts without a default reranking model;
+    /// [`Self::with_default_rerank`] gives it one (criterion 6.3).
     ///
     /// # Errors
     ///
@@ -98,7 +102,17 @@ impl RagflowClient {
             http,
             base_url: base_url.trim_end_matches('/').to_owned(),
             cache: Arc::new(DatasetCache::new()),
+            default_rerank: None,
         })
+    }
+
+    /// Gives the client the default reranking model of the settings, which a retrieval with
+    /// `use_rerank` sends as `rerank_id` (criterion 6.3). `None` leaves every retrieval
+    /// without it.
+    #[must_use]
+    pub fn with_default_rerank(mut self, default_rerank: Option<String>) -> Self {
+        self.default_rerank = default_rerank;
+        self
     }
 
     /// Sends one request to RAGFlow and returns its answer as JSON, whatever the shape of
