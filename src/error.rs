@@ -192,37 +192,11 @@ mod tests {
         }
     }
 
-    /// Messages of v0.2.1's `DatasetNotFoundError`, taken from the class of commit ed6c753
-    /// with Python 3.12 on 2026-12-14: the names as v0.2.1 lists them, with quotes,
-    /// backslashes, control characters, separators and non-printable characters escaped.
-    /// Characters outside ASCII are `\u` escapes here.
-    const NOT_FOUND_VECTORS: &str = r#"[
-{"available": ["Finance", "Legal"], "text": "Dataset 'Missing' not found. Available datasets: ['Finance', 'Legal']"},
-{"available": ["demo kb", "KB 002", "KB 003"], "text": "Dataset 'Missing' not found. Available datasets: ['demo kb', 'KB 002', 'KB 003']"},
-{"available": ["it's", "say \"hi\"", "line\nbreak", "emoji \ud83d\ude00 face"], "text": "Dataset 'Missing' not found. Available datasets: [\"it's\", 'say \"hi\"', 'line\\nbreak', 'emoji \ud83d\ude00 face']"},
-{"available": [], "text": "Dataset 'Missing' not found"},
-{"available": ["Finance"], "text": "Dataset 'Missing' not found. Available datasets: ['Finance']"},
-{"available": ["it's"], "text": "Dataset 'Missing' not found. Available datasets: [\"it's\"]"},
-{"available": ["say \"hi\""], "text": "Dataset 'Missing' not found. Available datasets: ['say \"hi\"']"},
-{"available": ["both ' and \" quotes"], "text": "Dataset 'Missing' not found. Available datasets: ['both \\' and \" quotes']"},
-{"available": ["back\\slash"], "text": "Dataset 'Missing' not found. Available datasets: ['back\\\\slash']"},
-{"available": ["line\nbreak"], "text": "Dataset 'Missing' not found. Available datasets: ['line\\nbreak']"},
-{"available": ["tab\there"], "text": "Dataset 'Missing' not found. Available datasets: ['tab\\there']"},
-{"available": ["carriage\rreturn"], "text": "Dataset 'Missing' not found. Available datasets: ['carriage\\rreturn']"},
-{"available": ["nul\u0000 byte"], "text": "Dataset 'Missing' not found. Available datasets: ['nul\\x00 byte']"},
-{"available": ["del\u007f char"], "text": "Dataset 'Missing' not found. Available datasets: ['del\\x7f char']"},
-{"available": ["c1\u009f control"], "text": "Dataset 'Missing' not found. Available datasets: ['c1\\x9f control']"},
-{"available": ["caf\u00e9"], "text": "Dataset 'Missing' not found. Available datasets: ['caf\u00e9']"},
-{"available": ["e\u0301 combining"], "text": "Dataset 'Missing' not found. Available datasets: ['e\u0301 combining']"},
-{"available": ["nbsp\u00a0x"], "text": "Dataset 'Missing' not found. Available datasets: ['nbsp\\xa0x']"},
-{"available": ["zwj\u200djoin"], "text": "Dataset 'Missing' not found. Available datasets: ['zwj\\u200djoin']"},
-{"available": ["line\u2028sep"], "text": "Dataset 'Missing' not found. Available datasets: ['line\\u2028sep']"},
-{"available": ["private\ue000use"], "text": "Dataset 'Missing' not found. Available datasets: ['private\\ue000use']"},
-{"available": ["ogham\u1680space"], "text": "Dataset 'Missing' not found. Available datasets: ['ogham\\u1680space']"},
-{"available": ["emoji \ud83d\ude00 face"], "text": "Dataset 'Missing' not found. Available datasets: ['emoji \ud83d\ude00 face']"},
-{"available": ["soft\u00adhyphen"], "text": "Dataset 'Missing' not found. Available datasets: ['soft\\xadhyphen']"},
-{"available": [""], "text": "Dataset 'Missing' not found. Available datasets: ['']"}
-]"#;
+    /// Messages of v0.2.1's `DatasetNotFoundError`, recorded from the class of commit
+    /// ed6c753 on 2026-12-14: the names as v0.2.1 lists them, with quotes, backslashes,
+    /// control characters, separators and non-printable characters escaped.
+    const NOT_FOUND_VECTORS: &str =
+        include_str!("../tests/fixtures/v0.2.1/not_found_messages.json");
 
     #[test]
     fn not_found_text_lists_the_names_as_v0_2_1_does() {
