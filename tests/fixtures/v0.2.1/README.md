@@ -37,7 +37,7 @@ plays no part. The port has to give the same answer; the unit tests of
 `src/ragflow/lookup.rs` replay every case. Left out, with unit tests in the port instead:
 two matches of equal score whose `update_time` values are arrays. v0.2.1 orders them as
 Python orders lists, and the port answers `error`, as criterion 5.10 of the rust-rewrite
-spec says; Requirement 8 has no entry for that difference yet.
+spec says; criterion 8.21 lists the difference.
 
 The files of `record_tool_text.py` hold one object per call: `tool` and `arguments` as
 sent; `setup` when the call needs a client built from settings or an active session;

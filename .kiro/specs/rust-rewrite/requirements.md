@@ -496,6 +496,9 @@ so that the port does not change behavior by accident.
     value above 3 fails with `Validation Error: Deepening level must be between 0 and 3`, and a
     value of 0 or below runs a standard retrieval. v0.2.1's SDK rejects both before the tool runs
     with `Input validation error: ...`.
+21. When two matches of a document name have the same score and both hold an array as
+    `update_time`, the server shall answer with the status `error` and no match, as criterion
+    5.10 says. v0.2.1 orders two arrays as Python orders lists.
 
 ### Requirement 9: Process, logging and shutdown
 

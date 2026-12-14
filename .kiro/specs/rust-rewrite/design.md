@@ -539,9 +539,10 @@ least one task.
 
 ## Decisions
 
-The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec, and decisions
+The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec, decisions
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
-without a rule. The last column keeps the alternative each decision had, for the record.
+without a rule, and decision 24 the same day, in a menu on the difference that task 2.5 had
+found. The last column keeps the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
 |---|---|---|---|
@@ -568,6 +569,7 @@ without a rule. The last column keeps the alternative each decision had, for the
 | 21 | `deepening_level` outside 0 to 3 | Criterion 4.6 as a client sees it; the schema leaves the range open (criterion 8.20) | `minimum` and `maximum` in the schema, so the SDK rejects first as v0.2.1 does; amends criterion 4.6 |
 | 22 | Differences that tasks 1.4, 2.1, 2.2 and 2.3 found in v0.2.1 | Kept as built; Requirement 8 lists them (criteria 8.14 to 8.18) | Match v0.2.1 in each case, or leave the difference open |
 | 23 | Dataset cache of the client | One cache per client; the server has one client (task 4.3) | A constructor that takes a shared cache |
+| 24 | Two matches of equal score with arrays as `update_time` | `error` with no match, as criterion 5.10 says (criterion 8.21) | Order two arrays as Python does, as v0.2.1 does; or leave the difference open |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five

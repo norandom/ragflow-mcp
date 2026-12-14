@@ -12,7 +12,8 @@ the Rust port has to give the same answer.
 
 Left out, with unit tests in the port instead: two matches of equal score whose
 `update_time` values are arrays. v0.2.1 orders them as Python orders lists, and the port
-answers `error` (criterion 5.10 of the rust-rewrite spec).
+answers `error` (criterion 5.10 of the rust-rewrite spec; the difference is listed as
+criterion 8.21).
 """
 
 import asyncio
