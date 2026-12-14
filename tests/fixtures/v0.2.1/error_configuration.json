@@ -60,9 +60,9 @@
     },
     "requests": [],
     "text": "Configuration Error: Invalid JSON in tests/fixtures/v0.2.1/config/broken.json: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
-    "open": {
-      "criterion": "none yet",
-      "expected": "the text after the colon is the message of the JSON parser, which differs (task 1.4)"
+    "difference": {
+      "criterion": "8.18",
+      "expected": "Configuration Error: Invalid JSON in tests/fixtures/v0.2.1/config/broken.json: {message of the JSON parser of the port}"
     }
   },
   {
@@ -78,9 +78,9 @@
     },
     "requests": [],
     "text": "Configuration Error: Failed to load configuration: config.json must contain a JSON object",
-    "open": {
-      "criterion": "none yet",
-      "expected": "v0.2.1 wraps this message in `Failed to load configuration: `; task 1.4 gives the message alone"
+    "difference": {
+      "criterion": "8.18",
+      "expected": "Configuration Error: config.json must contain a JSON object"
     }
   }
 ]

@@ -234,6 +234,9 @@ that bad input fails with a clear message.
 7. If an argument has the wrong JSON type, the server shall reject the call before the tool runs,
    and shall answer it as a failed call of Table 2 with the text `Validation Error: {message}`,
    not with a protocol error.
+8. When a required argument is missing, the server shall validate it as if the call gave JSON
+   `null` and shall answer it as a failed call of Table 2 with the message of Table 5, for example
+   `Validation Error: Dataset ID must be a non-empty string` for a missing `dataset_id`.
 
 ### Requirement 5: Name resolution and cache
 
@@ -461,6 +464,38 @@ so that the port does not change behavior by accident.
     call with its default of 64 candidates.
 13. If implementation reveals any other difference that a client can observe, the implementer
     shall add it to this list and obtain the owner's sign-off before the release.
+14. The server shall log a listing page that ends the listing through its shape at ERROR
+    (criterion 3.11): `data` that is not an array for datasets; `data` that is not an object or
+    `docs` that is not an array for documents. The items collected so far come back under `code` 0.
+    v0.2.1 logs these two cases at WARNING.
+15. When the `total` of a listing is not a number, the server shall fail the call with
+    `API Error: Failed to list datasets: total is not a number` or
+    `API Error: Failed to list documents: total is not a number`. v0.2.1 fails with the text of a
+    Python type error.
+16. When a dataset of a listing has a `name` or an `id` that is not text, the server shall leave
+    that dataset out of the cache and shall let the listing succeed. v0.2.1 fails the whole
+    listing when a name is not text, and caches an ID that is not text as it is.
+17. Three edge cases of the HTTP transport shall differ from v0.2.1. A response whose status has
+    no standard reason phrase, the 520 to 524 of Cloudflare for example, shall fail with
+    `API Error: RAGFlow API error: {number}`; v0.2.1 repeats the phrase the server sent. An API
+    key that cannot be a header value, one with a control character for example, shall fail when
+    the client is created; v0.2.1 creates the client and fails every request. The detail of a
+    connection error shall be the text of the error of the HTTP library and of each error behind
+    it, without the URL; v0.2.1 names the host.
+18. Three configuration errors shall differ from v0.2.1. A setting whose file value is not text
+    shall fail with `Configuration Error: {name} in {path} must be a string`; v0.2.1 fails later
+    with `Error: {Python type error}`. For a file that is not JSON, the text after
+    `Invalid JSON in {path}:` shall be the message of the JSON parser of the port. A file that is
+    JSON but not an object shall fail with `Configuration Error: config.json must contain a JSON
+    object`; v0.2.1 wraps the message in `Failed to load configuration: `.
+19. When a required argument is missing, the server shall answer as a failed call of Table 2 with
+    the message of Table 5 (criterion 4.8). v0.2.1's SDK answers
+    `Input validation error: '{argument}' is a required property`.
+20. For `deepening_level` outside 0 to 3, the server shall follow criterion 4.6 as a client sees
+    it: the input schema of `ragflow_retrieval` leaves the range of `deepening_level` open, a
+    value above 3 fails with `Validation Error: Deepening level must be between 0 and 3`, and a
+    value of 0 or below runs a standard retrieval. v0.2.1's SDK rejects both before the tool runs
+    with `Input validation error: ...`.
 
 ### Requirement 9: Process, logging and shutdown
 

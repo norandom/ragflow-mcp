@@ -12,9 +12,9 @@
     },
     "requests": [],
     "text": "Error: 'int' object has no attribute 'startswith'",
-    "open": {
-      "criterion": "none yet",
-      "expected": "Configuration Error: RAGFLOW_BASE_URL in {path} must be a string (task 1.4); needs an entry in Requirement 8"
+    "difference": {
+      "criterion": "8.18",
+      "expected": "Configuration Error: RAGFLOW_BASE_URL in {path} must be a string"
     }
   },
   {
@@ -30,9 +30,9 @@
     },
     "requests": [],
     "text": "Error: 'int' object has no attribute 'strip'",
-    "open": {
-      "criterion": "none yet",
-      "expected": "Configuration Error: RAGFLOW_API_KEY in {path} must be a string (task 1.4); needs an entry in Requirement 8"
+    "difference": {
+      "criterion": "8.18",
+      "expected": "Configuration Error: RAGFLOW_API_KEY in {path} must be a string"
     }
   }
 ]

@@ -628,9 +628,9 @@
       }
     ],
     "text": "API Error: Failed to list datasets: '>=' not supported between instances of 'int' and 'str'",
-    "open": {
-      "criterion": "none yet",
-      "expected": "the port checks the shape of a page (criteria 3.7 to 3.12); a total that is not a number has no rule yet"
+    "difference": {
+      "criterion": "8.15",
+      "expected": "API Error: Failed to list datasets: total is not a number"
     }
   },
   {
@@ -717,9 +717,9 @@
       }
     ],
     "text": "API Error: Failed to list documents: '>=' not supported between instances of 'int' and 'str'",
-    "open": {
-      "criterion": "none yet",
-      "expected": "the port checks the shape of a page (criteria 3.7 to 3.12); a total that is not a number has no rule yet"
+    "difference": {
+      "criterion": "8.15",
+      "expected": "API Error: Failed to list documents: total is not a number"
     }
   },
   {

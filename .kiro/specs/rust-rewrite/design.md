@@ -539,8 +539,9 @@ least one task.
 
 ## Decisions
 
-The owner took these decisions on 2026-12-08, after the assessment of the spec. The last column
-keeps the alternative each decision had, for the record.
+The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec, and decisions
+20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
+without a rule. The last column keeps the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
 |---|---|---|---|
@@ -563,6 +564,10 @@ keeps the alternative each decision had, for the record.
 | 17 | Rust jobs on Gitea | None. Gitea runs the Python workflows until cutover and nothing after (criteria 11.4, 12.7, 13.7) | The three-system matrix on Gitea runners of all three systems |
 | 18 | Time budget of deepening | 60 seconds per call (criterion 7.15) | 120 seconds per provider call |
 | 19 | The three levels of deepening | Designed in Table 8: basic refinement, gap analysis, full optimization | One pass repeated `deepening_level` times, as v0.2.1 intended |
+| 20 | A missing required argument: the SDK's error, the text of v0.2.1 or the validator's message | The validator's message as a failed call (criteria 4.8 and 8.19) | The Rust SDK's own answer, a new difference; or v0.2.1's `Input validation error: '{argument}' is a required property`, word for word |
+| 21 | `deepening_level` outside 0 to 3 | Criterion 4.6 as a client sees it; the schema leaves the range open (criterion 8.20) | `minimum` and `maximum` in the schema, so the SDK rejects first as v0.2.1 does; amends criterion 4.6 |
+| 22 | Differences that tasks 1.4, 2.1, 2.2 and 2.3 found in v0.2.1 | Kept as built; Requirement 8 lists them (criteria 8.14 to 8.18) | Match v0.2.1 in each case, or leave the difference open |
+| 23 | Dataset cache of the client | One cache per client; the server has one client (task 4.3) | A constructor that takes a shared cache |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five

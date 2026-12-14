@@ -9,9 +9,9 @@
     "requests": [],
     "text": "Input validation error: 'dataset_id' is a required property",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
-      "expected": "the text of the port for a missing argument has no rule yet"
+    "difference": {
+      "criterion": "8.19",
+      "expected": "Validation Error: Dataset ID must be a non-empty string"
     }
   },
   {
@@ -42,9 +42,9 @@
     "requests": [],
     "text": "Input validation error: 'document_id' is a required property",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
-      "expected": "the text of the port for a missing argument has no rule yet"
+    "difference": {
+      "criterion": "8.19",
+      "expected": "Validation Error: Document ID must be a non-empty string"
     }
   },
   {
@@ -57,9 +57,9 @@
     "requests": [],
     "text": "Input validation error: 'dataset_id' is a required property",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
-      "expected": "the text of the port for a missing argument has no rule yet"
+    "difference": {
+      "criterion": "8.19",
+      "expected": "Validation Error: Dataset ID must be a non-empty string"
     }
   },
   {
@@ -76,9 +76,9 @@
     "requests": [],
     "text": "Input validation error: 'query' is a required property",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
-      "expected": "the text of the port for a missing argument has no rule yet"
+    "difference": {
+      "criterion": "8.19",
+      "expected": "Validation Error: Query must be a non-empty string"
     }
   },
   {
@@ -272,8 +272,8 @@
     "requests": [],
     "text": "Input validation error: 4 is greater than the maximum of 3",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
+    "difference": {
+      "criterion": "8.20",
       "expected": "Validation Error: Deepening level must be between 0 and 3 (criterion 4.6)"
     }
   },
@@ -293,9 +293,9 @@
     "requests": [],
     "text": "Input validation error: -1 is less than the minimum of 0",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
-      "expected": "a retrieval without deepening (criterion 4.6)"
+    "difference": {
+      "criterion": "8.20",
+      "expected": "a standard retrieval without deepening (criterion 4.6)"
     }
   },
   {
@@ -325,9 +325,9 @@
     "requests": [],
     "text": "Input validation error: 'dataset_name' is a required property",
     "is_error": true,
-    "open": {
-      "criterion": "none yet",
-      "expected": "the text of the port for a missing argument has no rule yet"
+    "difference": {
+      "criterion": "8.19",
+      "expected": "Validation Error: Dataset name must be a non-empty string"
     }
   }
 ]
