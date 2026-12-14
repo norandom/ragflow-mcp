@@ -272,13 +272,13 @@ impl RagflowClient {
 
 /// Whether the `code` of a page is the 0 a listing goes on with: the number 0, also written
 /// `0.0`, or `false`. v0.2.1 compares with `== 0`, which counts all three as 0.
-fn code_is_zero(code: Option<&Value>) -> bool {
+pub(super) fn code_is_zero(code: Option<&Value>) -> bool {
     matches!(code, Some(Value::Bool(false))) || code.and_then(number) == Some(0.0)
 }
 
 /// The value as the number v0.2.1 compares a count with: a number as it is, `true` as 1 and
 /// `false` as 0. `None` for anything else, which v0.2.1 cannot compare.
-fn number(value: &Value) -> Option<f64> {
+pub(super) fn number(value: &Value) -> Option<f64> {
     match value {
         Value::Number(number) => number.as_f64(),
         Value::Bool(true) => Some(1.0),
@@ -289,7 +289,7 @@ fn number(value: &Value) -> Option<f64> {
 
 /// A value of a page as text for a log line: text as it is, anything else as JSON, and
 /// `missing` when the page does not hold it.
-fn shown(value: Option<&Value>, missing: &str) -> String {
+pub(super) fn shown(value: Option<&Value>, missing: &str) -> String {
     match value {
         None => missing.to_owned(),
         Some(value) => value
@@ -314,7 +314,7 @@ fn documents_total(result: &Value) -> Value {
 
 /// Whether v0.2.1 reads the value as true in `a or b`: anything but `null`, `false`, 0, an
 /// empty text, an empty array and an empty object.
-fn truthy(value: &Value) -> bool {
+pub(super) fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(value) => *value,
@@ -326,7 +326,7 @@ fn truthy(value: &Value) -> bool {
 }
 
 /// The first ten characters of an ID, as v0.2.1 writes them into a log line.
-fn id_prefix(id: &str) -> &str {
+pub(super) fn id_prefix(id: &str) -> &str {
     let end = id
         .char_indices()
         .nth(10)
