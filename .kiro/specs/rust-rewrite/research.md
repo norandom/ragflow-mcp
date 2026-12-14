@@ -402,8 +402,11 @@ Decided on 2026-12-08; the outcomes are in `design.md`, section Decisions.
   `PROVIDER` is compared in lower case; the two OpenRouter headers are sent together and only when
   `OPENROUTER_SITE_URL` is set; the two session tools need a configuration like every other tool.
 - CI: every job runs on `ubuntu-latest`, on GitHub and on the Gitea instance; the Gitea runners are
-  Linux. GitHub's runner images retired the Intel macOS image (`macos-13`) at the end of 2025, so
-  only Apple-silicon macOS runners are hosted; confirm when the workflow is written.
+  Linux. GitHub's runner images retired the standard Intel macOS image (`macos-13`) at the end of
+  2025. Corrected 2026-12-14, from the runner-images list of that day: hosted Intel macOS runners
+  exist again as larger runners, `macos-26-intel` (also `macos-26-large`) and `macos-15-intel`
+  (also `macos-15-large`), which the repository owner enables in the repository settings;
+  `ubuntu-22.04` is still offered.
 - Measured on the owner's machine, v0.2.1: about 2.0 seconds from start to the `initialize` answer,
   nearly all of it importing `mcp`, `dspy` and `litellm`; 1 to 8 milliseconds per tool call besides
   the network; the server's own code is about 0.4 percent of a run of 780 tool calls under

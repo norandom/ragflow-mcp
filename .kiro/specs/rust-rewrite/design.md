@@ -125,8 +125,11 @@ CI and the release workflow build natively: one job per system on a GitHub-hoste
 system, which installs the pinned toolchain and builds and tests for itself. No job cross-compiles.
 The runner images are `ubuntu-22.04` for Linux while GitHub offers it (the oldest image keeps the
 glibc baseline of the binary low; otherwise the oldest available), `windows-latest` and
-`macos-latest` (Apple silicon). GitHub retired its Intel macOS image at the end of 2025, so the
-macOS x86-64 binary comes from a self-hosted Intel macOS runner on demand (Requirement 12). The
+`macos-latest` (Apple silicon). GitHub's standard Intel macOS image was retired at the end of
+2025; its hosted Intel macOS runners of 2026-12-14 (`macos-26-intel`, `macos-15-intel`) are larger
+runners that the owner would have to enable for the repository. Until the owner decides otherwise,
+at the latest in task 6.3, the macOS x86-64 binary comes from a self-hosted Intel macOS runner on
+demand (decision 16). The
 Rust jobs carry the guard `github.server_url == 'https://github.com'`: the Gitea runners are Linux
 only, and a job whose runner label does not exist waits forever.
 ## File Structure Plan
@@ -573,8 +576,12 @@ only a report. Criterion 10.10 therefore makes a working reranked retrieval on t
 instance the release gate, and decision 13 turns a provider called directly from a separate spec
 into an addendum of this one, should the live run show that the instance cannot be fixed.
 
-Decisions 16 and 17 rest on two facts about the runners: GitHub's Intel macOS image is retired,
-and the Gitea runners are Linux only, where a job whose runner label does not exist waits forever.
+Decisions 16 and 17 rest on two facts about the runners. GitHub's standard Intel macOS image is
+retired; decision 16 was taken on 2026-12-08 under the assumption that no hosted Intel macOS
+runner exists at all, which the runner list of 2026-12-14 corrects (larger runners, to be enabled
+by the owner). The owner may switch decision 16 to a hosted `macos-26-intel` runner, at the latest
+when task 6.3 is implemented. The Gitea runners are Linux only, where a job whose runner label
+does not exist waits forever.
 
 ## Live Checks
 
