@@ -272,8 +272,9 @@
     ],
     "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 100,\n    \"message\": \"UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')\"\n  }\n}",
     "difference": {
-      "criterion": "8.10",
-      "expected": "API Error: RAGFlow returned code 100: {message}, ending with the hint of criterion 6.13"
+      "criterion": "8.24",
+      "request": "the port sends no rerank_id: reranking is left out of this release",
+      "expected": "API Error: RAGFlow returned code {code}: {message}, without a hint (criterion 8.10)"
     }
   }
 ]

@@ -12,7 +12,6 @@ use crate::error::ToolError;
 
 const CONFIG_PATH_VARIABLE: &str = "RAGFLOW_CONFIG_PATH";
 const DEFAULT_SETTINGS_FILE: &str = "config.json";
-const DEFAULT_RERANK_MODEL: &str = "rerank-multilingual-v3.0";
 const DEFAULT_DEEPENING_MODEL: &str = "openai/gpt-4o-mini";
 const DEFAULT_PROVIDER: &str = "openai";
 /// v0.2.1 refuses a trimmed key shorter than this as invalid.
@@ -79,9 +78,6 @@ pub struct Settings {
     pub base_url: String,
     /// `RAGFLOW_API_KEY`.
     pub api_key: SecretString,
-    /// `RAGFLOW_DEFAULT_RERANK`: `None` when it is empty, which makes the server refuse
-    /// reranking (criterion 6.10).
-    pub default_rerank: Option<String>,
     /// Client ID and secret of a Cloudflare Access service token, `Some` only while both are
     /// non-empty (criterion 2.12).
     pub cf_access: Option<(String, String)>,
@@ -228,10 +224,8 @@ impl Settings {
             ));
         }
 
-        let default_rerank = match read("RAGFLOW_DEFAULT_RERANK")? {
-            Some(value) => (!value.is_empty()).then_some(value),
-            None => Some(DEFAULT_RERANK_MODEL.to_owned()),
-        };
+        // `RAGFLOW_DEFAULT_RERANK` is not read: reranking is left out of this release
+        // (criterion 8.24), so a value in the file or in the environment changes nothing.
         let client_id = read("CF_ACCESS_CLIENT_ID")?.unwrap_or_default();
         let client_secret = read("CF_ACCESS_CLIENT_SECRET")?.unwrap_or_default();
         let cf_access = (!client_id.is_empty() && !client_secret.is_empty())
@@ -267,7 +261,6 @@ impl Settings {
         Ok(Self {
             base_url,
             api_key: SecretString::new(api_key),
-            default_rerank,
             cf_access,
             deepening,
         })
@@ -394,10 +387,6 @@ mod tests {
             ]),
         );
         assert_eq!(settings.base_url, "http://ragflow.internal");
-        assert_eq!(
-            settings.default_rerank.as_deref(),
-            Some("rerank-multilingual-v3.0")
-        );
         assert!(settings.cf_access.is_none());
         assert!(settings.deepening.is_none());
     }
@@ -413,9 +402,10 @@ mod tests {
                 "RAGFLOW_API_KEY",
                 Value::String("ragflow-ragflow-ragflow".to_owned()),
             ),
+            ("CF_ACCESS_CLIENT_ID", Value::String("cf-access".to_owned())),
             (
-                "RAGFLOW_DEFAULT_RERANK",
-                Value::String("bge-reranker-v2-m3".to_owned()),
+                "CF_ACCESS_CLIENT_SECRET",
+                Value::String("cf-secret-value".to_owned()),
             ),
         ];
         let settings = load_ok(
@@ -424,19 +414,58 @@ mod tests {
         );
         assert_eq!(settings.base_url, "http://from-environment");
         assert_eq!(
-            settings.default_rerank.as_deref(),
-            Some("bge-reranker-v2-m3")
+            settings.cf_access,
+            Some(("cf-access".to_owned(), "cf-secret-value".to_owned()))
         );
 
         assert_eq!(
             load_err(&[("RAGFLOW_API_KEY", "")], file(&pairs)),
             "Configuration Error: RAGFLOW_BASE_URL and RAGFLOW_API_KEY must be set in config.json or environment variables"
         );
-        let settings = load_ok(&[("RAGFLOW_DEFAULT_RERANK", "")], file(&pairs));
+        let settings = load_ok(&[("CF_ACCESS_CLIENT_ID", "")], file(&pairs));
         assert!(
-            settings.default_rerank.is_none(),
-            "an empty model turns reranking off"
+            settings.cf_access.is_none(),
+            "an empty variable overrides the file, so the token is not complete"
         );
+    }
+
+    #[test]
+    fn a_rerank_model_in_the_file_or_in_the_environment_is_ignored() {
+        // Criterion 8.24: reranking is left out, and v0.2.1's setting for it is not read,
+        // so a config.json written for v0.2.1 loads as it is.
+        const MODEL: &str = "bge-reranker-v2-m3";
+        let file_with_model = file(&[
+            (
+                "RAGFLOW_BASE_URL",
+                Value::String("http://ragflow.internal".to_owned()),
+            ),
+            (
+                "RAGFLOW_API_KEY",
+                Value::String("ragflow-ragflow-ragflow".to_owned()),
+            ),
+            ("RAGFLOW_DEFAULT_RERANK", Value::String(MODEL.to_owned())),
+        ]);
+        let file_without_model = file(&[
+            (
+                "RAGFLOW_BASE_URL",
+                Value::String("http://ragflow.internal".to_owned()),
+            ),
+            (
+                "RAGFLOW_API_KEY",
+                Value::String("ragflow-ragflow-ragflow".to_owned()),
+            ),
+        ]);
+
+        let from_file = load_ok(&[], file_with_model);
+        let from_environment = load_ok(&[("RAGFLOW_DEFAULT_RERANK", MODEL)], file_without_model);
+
+        for settings in [&from_file, &from_environment] {
+            assert_eq!(settings.base_url, "http://ragflow.internal");
+            assert!(
+                !format!("{settings:?}").contains(MODEL),
+                "the model is nowhere in the settings"
+            );
+        }
     }
 
     #[test]
@@ -521,10 +550,6 @@ mod tests {
                     "RAGFLOW_API_KEY",
                     Value::String("ragflow-ragflow-ragflow".to_owned()),
                 ),
-                (
-                    "RAGFLOW_DEFAULT_RERANK",
-                    Value::String("bge-reranker-v2-m3".to_owned()),
-                ),
                 ("CF_ACCESS_CLIENT_ID", Value::String("cf-access".to_owned())),
                 (
                     "CF_ACCESS_CLIENT_SECRET",
@@ -549,10 +574,6 @@ mod tests {
                     Value::String("RAGFlow MCP Server".to_owned()),
                 ),
             ]),
-        );
-        assert_eq!(
-            settings.default_rerank.as_deref(),
-            Some("bge-reranker-v2-m3")
         );
         assert_eq!(
             settings.cf_access,

@@ -282,9 +282,16 @@ def cases():
         "criterion": "8.10",
         "expected": "API Error: RAGFlow returned code {code}: {message} (criterion 6.9)",
     }
+    # Reranking is left out of this release (criterion 8.24): the port sends none of what
+    # v0.2.1 sends for it.
+    no_rerank = {
+        "criterion": "8.24",
+        "request": "the port sends no rerank_id: reranking is left out of this release",
+    }
     rerank_error_body = {
-        "criterion": "8.10",
-        "expected": "API Error: RAGFlow returned code 100: {message}, ending with the hint of criterion 6.13",
+        "criterion": "8.24",
+        "request": no_rerank["request"],
+        "expected": "API Error: RAGFlow returned code {code}: {message}, without a hint (criterion 8.10)",
     }
     wrong_type = {"criterion": "8.7"}
 
@@ -372,19 +379,13 @@ def cases():
             case("document-filter-without-a-match", RETRIEVE, retrieval(document_name="missing.pdf")),
             case("document-filter-with-an-empty-name", RETRIEVE, retrieval(document_name="")),
             case("document-filter-with-a-blank-name", RETRIEVE, retrieval(document_name="   ")),
-            case("rerank-with-a-model", RETRIEVE, retrieval(use_rerank=True)),
+            case("rerank-with-a-model", RETRIEVE, retrieval(use_rerank=True), difference=no_rerank),
             case("rerank-with-a-model-and-a-failed-call", RETRIEVE, retrieval(use_rerank=True), responses=RERANK_FAILED, difference=rerank_error_body),
-            case("rerank-without-a-model", RETRIEVE, retrieval(use_rerank=True), setup={"default_rerank": ""}, difference={
-                "criterion": "8.11",
-                "expected": "Configuration Error: RAGFLOW_DEFAULT_RERANK is not set; set it to a rerank model configured in RAGFlow (criterion 6.10)",
-            }),
-            case("rerank-with-page-two", RETRIEVE, retrieval(use_rerank=True, page=2), difference={
-                "criterion": "8.11",
-                "expected": "Validation Error: Reranking supports page 1 only (criterion 6.11)",
-            }),
+            case("rerank-without-a-model", RETRIEVE, retrieval(use_rerank=True), setup={"default_rerank": ""}),
+            case("rerank-with-page-two", RETRIEVE, retrieval(use_rerank=True, page=2), difference=no_rerank),
             case("rerank-with-a-large-page", RETRIEVE, retrieval(use_rerank=True, page_size=100), difference={
-                "criterion": "8.12",
-                "request": "the port also sends rerank_candidates_count 100",
+                "criterion": "8.24",
+                "request": "the port sends neither rerank_id nor rerank_candidates_count: reranking is left out of this release",
             }),
             case("deepening-without-a-provider", RETRIEVE, retrieval(deepening_level=2)),
             case("non-ascii-text", RETRIEVE, retrieval(), overrides=[reply(RETRIEVAL, non_ascii)], difference={"criterion": "8.5"}),

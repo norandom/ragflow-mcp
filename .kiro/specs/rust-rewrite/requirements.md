@@ -5,11 +5,12 @@
 This spec ports `ragflow-claude-mcp` from Python to Rust. The result is one native binary,
 `ragflow-claude-mcp`, that an MCP client starts over stdio in place of
 `uv run … ragflow-claude-mcp`. Clients, their configurations, `config.json` and the tool surface
-stay as they are.
+stay as they are, apart from the changes in Requirement 8.
 
-The owner's first priority for this port is reranking. It shall work on the owner's instance
-before the first release (criterion 10.10); until the cause is found and removed, it shall at
-least fail with a message that names the cause (Requirement 6, criteria 6.9 to 6.14).
+Reranking was the owner's first priority for this port. On 2026-12-15 the owner took it out of
+this release: the rerank model configuration that reranking needs in RAGFlow does not work on the
+owner's instance (criterion 8.24; design decision 26). The server sends no `rerank_id`. Reranking
+is taken up again when that configuration works.
 
 Terms used below:
 
@@ -96,7 +97,6 @@ results and errors as v0.2.1, so that existing client configurations and prompts
    | `similarity_threshold` | 0.2 |
    | `page` | 1 |
    | `page_size` | 10 |
-   | `use_rerank` | false |
    | `deepening_level` | 0 |
    | `document_name` | absent, which means no filter |
 
@@ -127,13 +127,15 @@ moving to the server means changing one command in my client.
    | `RAGFLOW_CONFIG_PATH` | path of the settings file (environment only) | no |
    | `RAGFLOW_BASE_URL` | base URL of the RAGFlow instance, without `/api/v1` | yes |
    | `RAGFLOW_API_KEY` | bearer token for RAGFlow | yes |
-   | `RAGFLOW_DEFAULT_RERANK` | reranking model; default `rerank-multilingual-v3.0` | no |
    | `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` | Cloudflare Access service token | no, both or neither |
    | `PROVIDER` | deepening provider, `openai` (default) or `openrouter` | for deepening |
    | `DSPY_MODEL` | deepening model; default `openai/gpt-4o-mini` | no |
    | `OPENAI_API_KEY` | key for provider `openai` | for deepening with OpenAI |
    | `OPENROUTER_API_KEY` | key for provider `openrouter` | for deepening with OpenRouter |
    | `OPENROUTER_SITE_URL`, `OPENROUTER_SITE_NAME` | attribution headers for OpenRouter | no |
+
+   `RAGFLOW_DEFAULT_RERANK`, which v0.2.1 reads, is not a setting of the server (criterion 8.24):
+   a value in the file or in the environment changes nothing.
 
 7. If `RAGFLOW_BASE_URL` or `RAGFLOW_API_KEY` is unset or empty, the server shall fail
    configuration with `RAGFLOW_BASE_URL and RAGFLOW_API_KEY must be set in config.json or
@@ -303,9 +305,8 @@ existing calls return the same results.
    `page_size`.
 2. The server shall add `document_ids` as a one-element array only when a document filter found a
    match.
-3. The server shall add `rerank_id` with the configured default reranking model only when the
-   `use_rerank` argument is the JSON value `true` and a default reranking model is configured. Any
-   other value shall leave `rerank_id` out.
+3. The server shall send neither `rerank_id` nor `rerank_candidates_count`, whatever a call asks
+   for: reranking is left out of this release (criterion 8.24).
 4. If `document_name` is empty, the server shall send no `document_ids` and shall add no
    `metadata`.
 5. When `document_name` is not empty, the server shall resolve it in the first dataset only. It
@@ -322,18 +323,22 @@ existing calls return the same results.
 9. If a retrieval response or a chunk response carries a `code` other than 0, the server shall
    fail the call with `API Error: RAGFlow returned code {code}: {message}` and shall not return
    the body as a result.
-10. When `use_rerank` is `true` and no default reranking model is configured, the server shall
-    fail the call with `Configuration Error: RAGFLOW_DEFAULT_RERANK is not set; set it to a
-    rerank model configured in RAGFlow` and shall send no request.
-11. When reranking is requested and `page` is not 1, the server shall fail the call with
-    `Validation Error: Reranking supports page 1 only` and shall send no request.
-12. When reranking is requested with a `page_size` above 64, the server shall send
-    `rerank_candidates_count` with that `page_size`, so that RAGFlow has enough candidates.
-13. When the message of a failed reranked call reports a URL without protocol, the server shall
-    end the error text with `Check the base URL of rerank model '{rerank model}' in RAGFlow: it
-    must start with http:// or https://.`
-14. The server shall not retry a failed reranked call without reranking. A failed rerank is a
-    failed call.
+10. Withdrawn with reranking (criterion 8.24); the texts of criteria 10 to 14 stay for the day
+    reranking is taken up again. When `use_rerank` is `true` and no default reranking model is
+    configured, the server shall fail the call with `Configuration Error:
+    RAGFLOW_DEFAULT_RERANK is not set; set it to a rerank model configured in RAGFlow` and shall
+    send no request.
+11. Withdrawn with reranking (criterion 8.24). When reranking is requested and `page` is not 1,
+    the server shall fail the call with `Validation Error: Reranking supports page 1 only` and
+    shall send no request.
+12. Withdrawn with reranking (criterion 8.24). When reranking is requested with a `page_size`
+    above 64, the server shall send `rerank_candidates_count` with that `page_size`, so that
+    RAGFlow has enough candidates.
+13. Withdrawn with reranking (criterion 8.24). When the message of a failed reranked call reports
+    a URL without protocol, the server shall end the error text with `Check the base URL of
+    rerank model '{rerank model}' in RAGFlow: it must start with http:// or https://.`
+14. Withdrawn with reranking (criterion 8.24). The server shall not retry a failed reranked call
+    without reranking. A failed rerank is a failed call.
 
 ### Requirement 7: Query deepening
 
@@ -457,11 +462,12 @@ so that the port does not change behavior by accident.
 10. The server shall report a RAGFlow body with a `code` other than 0 as a failed call
     (criterion 6.9). v0.2.1 returns it as a result, which is how a broken rerank model went
     unnoticed.
-11. The server shall refuse reranking without a configured model (criterion 6.10) and reranking
-    with a `page` other than 1 (criterion 6.11). v0.2.1 sends both requests.
-12. When reranking is requested with a `page_size` above 64, the server shall send
-    `rerank_candidates_count` (criterion 6.12). v0.2.1 sends nothing, and RAGFlow rejects the
-    call with its default of 64 candidates.
+11. Withdrawn with reranking (criterion 8.24). The server shall refuse reranking without a
+    configured model (criterion 6.10) and reranking with a `page` other than 1 (criterion 6.11).
+    v0.2.1 sends both requests.
+12. Withdrawn with reranking (criterion 8.24). When reranking is requested with a `page_size`
+    above 64, the server shall send `rerank_candidates_count` (criterion 6.12). v0.2.1 sends
+    nothing, and RAGFlow rejects the call with its default of 64 candidates.
 13. If implementation reveals any other difference that a client can observe, the implementer
     shall add it to this list and obtain the owner's sign-off before the release.
 14. The server shall log a listing page that ends the listing through its shape at ERROR
@@ -507,6 +513,14 @@ so that the port does not change behavior by accident.
     not an object, the server shall fail the call with `API Error: Retrieval query failed:
     metadata of the answer is not an object`. v0.2.1 fails with `API Error: Retrieval query
     failed: {Python type error}`.
+24. The server shall leave reranking out of this release: neither retrieval tool shall have a
+    `use_rerank` argument, a call that still sends `use_rerank` shall run a retrieval without
+    reranking, the server shall read no `RAGFLOW_DEFAULT_RERANK`, and it shall send no `rerank_id`
+    and no `rerank_candidates_count`. v0.2.1 offers reranking in both retrieval tools. The owner
+    took the decision on 2026-12-15 (design decision 26) because the rerank model configuration
+    that reranking needs in RAGFlow does not work on the owner's instance; the note of task 1.6
+    holds the cause. Reranking is taken up again when that configuration works. Until then,
+    criteria 6.10 to 6.14, 8.11 and 8.12 are withdrawn, and criterion 10.10 is changed with them.
 
 ### Requirement 9: Process, logging and shutdown
 
@@ -546,17 +560,19 @@ over without checking by hand.
 5. Tests shall not reach the network, a real RAGFlow or a real provider.
 6. The tests shall pass natively on Windows x86-64, macOS arm64 and Linux x86-64.
 7. The server shall add tests for the behavior v0.2.1 does not test: validators, document matching,
-   retrieval defaults, the reranking rule, the document filter, document pagination, dispatcher
-   text, redaction and the stdio lifecycle.
+   retrieval defaults, the rule that no reranking is sent, the document filter, document
+   pagination, dispatcher text, redaction and the stdio lifecycle.
 8. Deepening shall be tested with the documented RAGFlow response shape against a fake provider,
    for each level: its steps, the early stop, the combined result of level 3, and the budget with
    a provider that hangs.
 9. The tests shall replay the responses captured from the owner's RAGFlow release next to the
    shapes documented for RAGFlow v1.x, among them a failed reranked call with RAGFlow's message.
-10. Before the first release, reranking shall work on the owner's instance: a reranked retrieval
-    shall have answered with `code` 0 there, with a rerank model that works there, and that
-    reranked response shall be kept as a fixture. The cause of the earlier failure shall be noted.
-    No release is tagged while this criterion is open.
+10. The release shall not wait for reranking: it is left out (criterion 8.24), and the cause of
+    the failure on the owner's instance is noted in the task notes. When reranking is taken up
+    again, this criterion returns as it was: before that release, reranking shall work on the
+    owner's instance, a reranked retrieval shall have answered with `code` 0 there with a rerank
+    model that works there, that reranked response shall be kept as a fixture, and no release is
+    tagged while the criterion is open.
 
 ### Requirement 11: Build and continuous integration
 

@@ -12,8 +12,9 @@ removes it.
 
 ### Goals
 
-- Reranking works on the owner's instance before the first release. Until the cause is removed, it
-  fails with a message that names the cause. This is the owner's first priority.
+- Reranking is left out of this release, on the owner's decision of 2026-12-15 (decision 26): the
+  server sends no `rerank_id`. It was the owner's first priority, and it is taken up again when
+  the rerank model configuration of RAGFlow works on the owner's instance.
 - A client cannot tell the binary from v0.2.1, apart from the changes in Requirement 8.
 - A user installs by downloading a file: no Python, no uv, no checkout.
 - Every behavior in `requirements.md` has a test that needs no network.
@@ -22,8 +23,7 @@ removes it.
 ### Non-Goals
 
 - New tools, options or transports.
-- A rerank provider called by the server itself, unless the live run of task 1.6 shows that
-  RAGFlow's reranking cannot be made to work on the owner's instance (decision 13).
+- Reranking in this release (decision 26), and a rerank provider called by the server itself.
 - Reproducing DSPy's prompts or its reasoning field.
 - Porting the shell scripts, the Dagger module, `logging_config.py` or `upload_documents`.
 - Publishing to crates.io. The MIT license allows it; this spec does not do it.
@@ -217,14 +217,15 @@ source disagree.
 | `ragflow_get_chunks` | `dataset_id`, `document_id` | `get_document_chunks` |
 | `ragflow_list_sessions` | none | none | none |
 | `ragflow_reset_session` | `dataset_id` | none | validate, report |
-| `ragflow_retrieval` | `dataset_ids`, `query` | `document_name`, `top_k`, `similarity_threshold`, `page`, `page_size`, `use_rerank`, `deepening_level` | `retrieval_query` or `retrieval_with_deepening` |
+| `ragflow_retrieval` | `dataset_ids`, `query` | `document_name`, `top_k`, `similarity_threshold`, `page`, `page_size`, `deepening_level` | `retrieval_query` or `retrieval_with_deepening` |
 | `ragflow_retrieval_by_name` | `dataset_names`, `query` | same as `ragflow_retrieval` | `find_datasets_by_names`, then as above |
 | `ragflow_list_documents_by_name` | `dataset_name` | none | `find_dataset_by_name`, `list_documents` |
 
 Each tool is a function with the SDK's `#[tool]` attribute. Its input schema is declared to equal
-that of v0.2.1: property names, types, descriptions, required properties and the bounds of
-`deepening_level` (`minimum: 0`, `maximum: 3`), and nothing else, so no `format` and no bound that
-an unsigned type would add. Task 4.1 confirms with `rmcp` 3.12.1 how a tool declares its schema by
+that of v0.2.1, apart from `use_rerank`, which is left out (criterion 8.24): property names,
+types, descriptions, required properties and the bounds of `deepening_level` (`minimum: 0`,
+`maximum: 3`), and nothing else, so no `format` and no bound that an unsigned type would add.
+Task 4.1 confirms with `rmcp` 3.12.1 how a tool declares its schema by
 hand (`#[schemars(with = "…")]` on the parameter type, or a schema passed to the attribute). An
 argument of any JSON type reaches the handler, so that a wrongly typed one is a failed call of
 Table 2 and not an SDK error (criterion 4.7): the properties of the parameter type deserialize
@@ -264,38 +265,42 @@ Pagination keeps the two loops of v0.2.1 apart, because they differ:
 - Both keep items collected before a page ends the loop through its `code`, `data` or `docs`.
 
 The retrieval body is built in a fixed order: `question`, `dataset_ids`, `top_k`,
-`similarity_threshold`, `page`, `page_size`, then `document_ids` when a filter matched, then
-`rerank_id` when reranking was requested by the JSON value `true` and a model is configured.
+`similarity_threshold`, `page`, `page_size`, then `document_ids` when a filter matched. It holds
+no `rerank_id`: reranking is left out (criterion 8.24).
 
 The document filter resolves against the first dataset. The match result is stored under
 `metadata.document_filtering` whether or not a document was found.
 
 ## Reranking
 
-Reranking runs inside RAGFlow. The server sends `rerank_id` and gets either a reranked result or
-an error body with HTTP 200 and a `code` other than 0. v0.2.1 hands that body to the client. The
-reranking that the README calls broken upstream is most likely a rerank model whose base URL in
-RAGFlow has no scheme (`research.md`, 2.6). The live run of task 1.6 confirms or corrects that.
+Reranking is left out of this release (criterion 8.24, decision 26). Neither retrieval tool has
+a `use_rerank` argument, the server reads no `RAGFLOW_DEFAULT_RERANK`, and the body of a
+retrieval holds neither `rerank_id` nor `rerank_candidates_count`. A call that still sends
+`use_rerank` runs a retrieval without reranking.
 
-What the server does about it:
+Why: reranking runs inside RAGFlow, which calls a rerank model that is configured there. On the
+owner's instance that configuration does not work. Task 1.6 ran on 2026-12-15: RAGFlow answers
+a reranked retrieval with HTTP 200, `code` 100 and the message
+`UnsupportedProtocol("Request URL is missing an 'http://' or 'https://' protocol.")`, so the
+base URL stored for the rerank model has no scheme. The owner reported that reranking needs a
+model configuration in RAGFlow that is buggy. The release and the model list were not readable
+with the API key, so no other rerank model was tried.
 
-- **Reports.** A `code` other than 0 in a retrieval or chunk response fails the call with
-  RAGFlow's message. When that message reports a URL without protocol, the text ends with a hint
-  that names the rerank model.
-- **Follows the request rules.** Reranking needs `page` 1, so the server refuses other pages
-  before sending. A `page_size` above 64 is covered by sending `rerank_candidates_count` with it.
-- **Never downgrades.** The server does not retry without reranking. Deepening showed that a
-  silent fallback hides a broken feature.
-- **Needs a model.** `RAGFLOW_DEFAULT_RERANK` must name a rerank model configured in RAGFlow. The
-  default value, `rerank-multilingual-v3.0`, is Cohere's model ID and may not exist on an
-  instance. RAGFlow's message for that case now reaches the caller.
+What stays of the work on it:
 
-What it does not do yet: call a rerank provider itself. Reranking has to work on the owner's
-instance before the first release (criterion 10.10). The live run of task 1.6 finds the cause.
-When the cause is the configuration of the instance, the owner corrects it there. When it is not,
-and RAGFlow's reranking cannot be made to work on that instance, this spec adds direct reranking
-through a short addendum that the owner approves before task 2.7 is implemented: settings for
-the provider, a second retrieval path, and its tests (decision 13).
+- **Reports.** A `code` other than 0 in a retrieval or chunk response fails the call with the
+  message of RAGFlow (criterion 6.9).
+- **Fixtures.** The failed reranked response of the owner's instance stays as
+  `tests/fixtures/ragflow/retrieval_rerank_failed.json`, and the recorded calls of v0.2.1 that
+  ask for reranking stay in `tests/fixtures/v0.2.1/`, each with the difference of criterion
+  8.24. The tests use them to check that such an answer is a failed call and that the body of
+  a retrieval never holds `rerank_id` or `rerank_candidates_count`.
+
+What is withdrawn: criteria 6.10 to 6.14, 8.11 and 8.12, and decisions 10, 12 and 13. Their
+texts stay where they are, marked as withdrawn. Reranking is taken up again when the rerank
+model configuration of RAGFlow works on the owner's instance: the rules come back as they were
+written, the client code of task 2.7 is in the history of `main` (commit `3679d59`), and
+criterion 10.10 returns as it was.
 
 ## Name Resolution and Cache
 
@@ -322,7 +327,7 @@ trait SettingsSource { fn env(&self, key: &str) -> Option<String>; fn file_path(
 fn load_settings(source: &dyn SettingsSource) -> Result<Settings, ToolError>
 
 struct Settings {
-    base_url: String, api_key: SecretString, default_rerank: Option<String>,
+    base_url: String, api_key: SecretString,
     cf_access: Option<(String, String)>, deepening: Option<ProviderConfig>,
 }
 ```
@@ -353,10 +358,9 @@ order), `clear` and `stats`. Interior mutability, shared behind an `Arc`.
 ### ragflow
 
 ```
-struct RagflowClient { http: reqwest::Client, base_url: String, default_rerank: Option<String>,
-                       cache: Arc<DatasetCache> }
+struct RagflowClient { http: reqwest::Client, base_url: String, cache: Arc<DatasetCache> }
 struct RetrievalRequest { dataset_ids, query, top_k, similarity_threshold, page, page_size,
-                          use_rerank: bool, document_name: Option<String> }
+                          document_name: Option<String> }
 ```
 
 Methods: `list_datasets`, `list_documents`, `get_document_chunks`, `retrieval_query`,
@@ -435,8 +439,7 @@ its end or an interrupt signal. On interrupt, log `Server shutdown requested`.
 | deepening | a call fails, hits the deadline or does not parse; a refined query fails validation; a re-search fails; the budget ends | log, end the loop, the result of the last search that succeeded (level 3: the combined result) with the log so far |
 | name lookup | the listing of the second step fails | log at ERROR, go on to the fuzzy match |
 | first tool call | configuration check fails | `Configuration(message)`, retried on the next call |
-| retrieval, chunks | response `code` other than 0 | `Api("RAGFlow returned code {code}: {message}")`, plus the hint for the URL problem of a rerank model |
-| retrieval | reranking without a model, or with `page` other than 1 | `Configuration`, `Validation`; no request is sent |
+| retrieval, chunks | response `code` other than 0 | `Api("RAGFlow returned code {code}: {message}")` |
 | any tool | any other error | `Other(message)` with the message passed through redaction |
 
 Error detail strings are passed through `redact` before they are logged or returned.
@@ -521,11 +524,11 @@ Rollback after step 5 is a revert of that commit; `v0.2.1` stays installable fro
 | Requirement | Design section | Tasks |
 |---|---|---|
 | 1 MCP tool surface | Tool Contract, Components: mcp, main | 1.2, 2.2, 2.3, 2.6, 4.1, 4.2, 4.3, 4.4, 4.5 |
-| 2 Configuration | Components: config | 1.4, 2.1, 4.3 |
+| 2 Configuration | Components: config | 1.4, 2.1, 2.8, 4.3 |
 | 3 RAGFlow HTTP client | RAGFlow HTTP Contract | 2.1, 2.2, 2.3 |
 | 4 Input validation | Components: validation | 1.3, 4.2, 4.5 |
 | 5 Name resolution and cache | Name Resolution and Cache | 1.5, 2.2, 2.4, 2.5, 4.2 |
-| 6 Retrieval | RAGFlow HTTP Contract, Reranking | 2.6, 2.7, 4.2, 4.5, 6.5 |
+| 6 Retrieval | RAGFlow HTTP Contract, Reranking | 2.6, 2.7, 2.8, 4.2, 4.5, 6.5 |
 | 7 Query deepening | Components: deepening | 3.1, 3.2, 3.3, 3.4, 6.5 |
 | 8 Approved behavior changes | Decisions | 5.3, 6.1 |
 | 9 Process, logging, shutdown | Components: main, Logging | 1.2, 4.4 |
@@ -542,8 +545,9 @@ least one task.
 The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec, decisions
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
 without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
-found, and decision 25 the same day, in a menu on the two differences that task 2.6 had
-found. The last column keeps the alternative each decision had, for the record.
+found, decision 25 the same day, in a menu on the two differences that task 2.6 had found,
+and decision 26 on 2026-12-15, in a menu after the live run of task 1.6. The last column keeps
+the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
 |---|---|---|---|
@@ -556,10 +560,10 @@ found. The last column keeps the alternative each decision had, for the record.
 | 7 | Merge call of deepening | Drop the provider call; the combined result of level 3 is built without it | A third prompt and a `merge_info` key under `metadata.deepening` |
 | 8 | License and crates.io | MIT: a `LICENSE` file and the `license` field. Publishing to crates.io stays out of scope | No license |
 | 9 | Gitea releases | Superseded by decision 17: nothing on Gitea from cutover on | Keep the Gitea branch of the release workflow |
-| 10 | Reranking fails on the RAGFlow side: report it, or retry without reranking | Report it (criterion 6.14). The owner's answer: reranking needs a fix, so the cause is removed before the release (criterion 10.10) | Retry once without `rerank_id` and add `metadata.rerank` with the reason |
+| 10 | Reranking fails on the RAGFlow side: report it, or retry without reranking | Report it (criterion 6.14). The owner's answer: reranking needs a fix, so the cause is removed before the release (criterion 10.10). Superseded for this release by decision 26 | Retry once without `rerank_id` and add `metadata.rerank` with the reason |
 | 11 | Crate for the provider calls | `async-openai`, chat-completion only, 10 packages | `reqwest` with no added crate: about 40 lines of types in `deepening/llm.rs` |
-| 12 | Correct the rerank model's base URL in RAGFlow | The owner, in RAGFlow's model settings, when task 1.6 confirms the cause; the release waits for it | Reranking keeps failing on that instance; the server reports the cause |
-| 13 | Call a rerank provider directly if RAGFlow's reranking stays broken | Yes, if needed: an addendum to this spec, approved before task 2.7, when task 1.6 shows that RAGFlow's reranking cannot be made to work on the instance | A separate spec |
+| 12 | Correct the rerank model's base URL in RAGFlow | The owner, in RAGFlow's model settings, when task 1.6 confirms the cause; the release waits for it. Superseded for this release by decision 26 | Reranking keeps failing on that instance; the server reports the cause |
+| 13 | Call a rerank provider directly if RAGFlow's reranking stays broken | Yes, if needed: an addendum to this spec, approved before task 2.7, when task 1.6 shows that RAGFlow's reranking cannot be made to work on the instance. Not used: decision 26 leaves reranking out instead | A separate spec |
 | 14 | A wrongly typed argument: text or protocol error | A failed call with `Validation Error: {message}`; never a protocol error (criterion 4.7) | The SDK's protocol error, which criterion 1.8 forbids |
 | 15 | Proxies and trust store of the HTTP client | Proxies disabled and the trust store of the operating system, as in v0.2.1 (criterion 3.14) | Honor proxy settings; bundled root certificates |
 | 16 | Binary for macOS x86-64 | Built natively on demand on a self-hosted Intel macOS runner (criterion 12.3) | Cross-build on the Apple-silicon runner; or Apple silicon only |
@@ -572,18 +576,27 @@ found. The last column keeps the alternative each decision had, for the record.
 | 23 | Dataset cache of the client | One cache per client; the server has one client (task 4.3) | A constructor that takes a shared cache |
 | 24 | Two matches of equal score with arrays as `update_time` | `error` with no match, as criterion 5.10 says (criterion 8.21) | Order two arrays as Python does, as v0.2.1 does; or leave the difference open |
 | 25 | The two differences that task 2.6 found in v0.2.1: a best match whose `id` is missing or not text, and an answer whose `metadata` is not an object | Fail the call before a request with a clear text (criterion 8.22); keep the port's text (criterion 8.23) | Send the request with the ID as the listing reported it, as the port did, or fail with the text of a Python type error, as v0.2.1 does; and for `metadata`, the text of v0.2.1, `Retrieval query failed: {Python type error}` |
+| 26 | Reranking, after the live run of task 1.6 showed that the rerank model configuration of RAGFlow does not work on the owner's instance | Leave it out of this release entirely (criterion 8.24): no `use_rerank` in either retrieval tool, no `RAGFLOW_DEFAULT_RERANK`, no `rerank_id`; taken up again when that configuration works. Criteria 6.10 to 6.14 and 8.11 and 8.12 are withdrawn, and criterion 10.10 is changed with them | Keep `use_rerank` in the tool schemas and refuse it before a request; keep the code of task 2.7 and drop only the release gate; or leave reranking out for good |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
 retrieved passages go to OpenAI or OpenRouter: two provider calls at level 1, at most six at level
 3, within 60 seconds.
 
-Decision 10 carries that lesson over to the owner's first priority. Retrying without reranking
-would return results on an instance where reranking is broken, and only a caller who reads
-metadata would know. The owner's answer on 2026-12-08 went further: reranking needs a fix, not
-only a report. Criterion 10.10 therefore makes a working reranked retrieval on the owner's
-instance the release gate, and decision 13 turns a provider called directly from a separate spec
-into an addendum of this one, should the live run show that the instance cannot be fixed.
+Decision 10 carries that lesson over to what was the owner's first priority. Retrying without
+reranking would return results on an instance where reranking is broken, and only a caller who
+reads metadata would know. The owner's answer on 2026-12-08 went further: reranking needs a fix,
+not only a report. Criterion 10.10 made a working reranked retrieval on the owner's instance the
+release gate, and decision 13 turned a provider called directly from a separate spec into an
+addendum of this one, should the live run show that the instance cannot be fixed.
+
+Decision 26 ends that for this release. The live run of task 1.6 found the cause in the
+configuration of the instance: RAGFlow answers a reranked retrieval with `code` 100 and the
+message of a request URL without protocol, so the base URL stored for the rerank model has no
+scheme. The owner reported that reranking needs a model configuration in RAGFlow that is buggy
+there, and leaves reranking out entirely until that configuration works, rather than correct it
+now or add direct reranking. Criterion 10.10 no longer gates the release; it returns as it was
+when reranking is taken up again.
 
 Decisions 16 and 17 rest on two facts about the runners. GitHub's standard Intel macOS image is
 retired; decision 16 was taken on 2026-12-08 under the assumption that no hosted Intel macOS
@@ -596,11 +609,9 @@ does not exist waits forever.
 
 Run against the published binary, by the owner. These cannot be automated.
 
-1. Reranking, the release gate of criterion 10.10, run first with a binary built from the
-   validated commit, before the tag. With a rerank model that works on the instance,
-   `use_rerank: true` answers with code 0 and the chunks in rerank order. With a rerank model
-   whose base URL in RAGFlow lacks its scheme, the call fails with RAGFlow's message and the
-   hint, and no result is returned.
+1. A retrieval without reranking, run first with a binary built from the validated commit,
+   before the tag: it answers with `code` 0 and chunks. Reranking is left out (decision 26), so
+   no reranked retrieval is checked.
 2. Claude Desktop starts the binary from the release download on a machine without Rust and
    without Python. `ragflow_list_datasets` returns the names of the real instance.
 3. `ragflow_retrieval_by_name` with a question whose answer is known returns a passage that

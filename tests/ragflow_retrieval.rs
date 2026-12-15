@@ -1,4 +1,4 @@
-//! The retrieval of the RAGFlow client against the fake (tasks 2.6 and 2.7), and a replay of
+//! The retrieval of the RAGFlow client against the fake (tasks 2.6 to 2.8), and a replay of
 //! the calls that v0.2.1's `ragflow_retrieval` tool made when `record_tool_text.py` recorded
 //! them.
 
@@ -25,8 +25,6 @@ const DOCUMENTS: &str = "/api/v1/datasets/ds1/documents";
 const FIRST_PAGE: &str = "page=1&page_size=100";
 /// The retrieval endpoint.
 const RETRIEVAL: &str = "/api/v1/retrieval";
-/// The default reranking model of v0.2.1.
-const MODEL: &str = "rerank-multilingual-v3.0";
 /// The keys of criterion 6.1, in their order.
 const KEYS: [&str; 6] = [
     "question",
@@ -41,21 +39,14 @@ const RECORDED: &str = include_str!("fixtures/v0.2.1/ragflow_retrieval.json");
 /// The answers of RAGFlow the recording ran against: the response set of the Python suite.
 const RESPONSES: &str = include_str!("fixtures/ragflow/documented_v1x.json");
 /// The answer of RAGFlow to a reranked retrieval whose rerank model has a base URL without
-/// a protocol.
+/// a protocol: a failure body sent with HTTP 200.
 const FAILED_RERANK: &str = include_str!("fixtures/ragflow/retrieval_rerank_failed.json");
 /// The failure bodies that the HTTP API reference of RAGFlow documents, sent with HTTP 200.
 const ERRORS: &str = include_str!("fixtures/ragflow/documented_v1x_errors.json");
-/// The hint of criterion 6.13, for `MODEL`.
-const HINT: &str = "Check the base URL of rerank model 'rerank-multilingual-v3.0' in RAGFlow: it must start with http:// or https://.";
 
-/// A client of the fake without a default reranking model.
+/// A client of the fake.
 fn client(base_url: &str) -> RagflowClient {
     RagflowClient::new(base_url, KEY, None).expect("the client is built")
-}
-
-/// A client of the fake that reranks with `MODEL` when a retrieval asks for it.
-fn reranking_client(base_url: &str) -> RagflowClient {
-    client(base_url).with_default_rerank(Some(MODEL.to_owned()))
 }
 
 /// An answer of RAGFlow to a retrieval: two passages.
@@ -213,146 +204,44 @@ async fn sends_a_threshold_of_zero_as_zero() {
 }
 
 #[tokio::test]
-async fn adds_rerank_id_only_for_true_with_a_model() {
-    // True, with a model: the model follows the six keys.
-    let fake = serving(vec![], &answer());
-    let mut request = a_request();
-    request.use_rerank = true;
-    reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect("the retrieval answers");
-    let body = first_body(&fake);
-    assert_eq!(keys(&body), keys_with(&["rerank_id"]));
-    assert_eq!(body["rerank_id"], MODEL);
-
-    // False, with a model: nothing.
-    let fake = serving(vec![], &answer());
-    reranking_client(&fake.base_url())
-        .retrieval_query(&a_request())
-        .await
-        .expect("the retrieval answers");
-    assert_eq!(keys(&first_body(&fake)), KEYS);
-    // True, without a model: the call fails before a request, see
-    // `refuses_reranking_without_a_model_before_any_request`.
-}
-
-#[tokio::test]
-async fn refuses_reranking_without_a_model_before_any_request() {
-    // Criterion 6.10, approved change 8.11: v0.2.1 sends the retrieval without `rerank_id`
-    // (the recorded case "rerank-without-a-model", which sets the model to empty text). A
-    // document name would be resolved first, so the request asks for one: nothing is sent.
-    let documents = vec![document("doc1", "Revenue notes.pdf", 1)];
-    for default_rerank in [None, Some(String::new())] {
-        let fake = serving(documents.clone(), &answer());
-        let mut request = a_request();
-        request.use_rerank = true;
-        request.document_name = Some("Revenue notes.pdf".to_owned());
-        let error = client(&fake.base_url())
-            .with_default_rerank(default_rerank)
-            .retrieval_query(&request)
-            .await
-            .expect_err("reranking needs a model");
-        assert_eq!(
-            error,
-            ToolError::Configuration(
-                "RAGFLOW_DEFAULT_RERANK is not set; set it to a rerank model configured in RAGFlow"
-                    .to_owned()
-            )
-        );
-        assert!(fake.requests().is_empty(), "no listing and no retrieval");
-    }
-}
-
-#[tokio::test]
-async fn refuses_reranking_for_another_page_before_any_request() {
-    // Criterion 6.11, approved change 8.11: v0.2.1 sends the retrieval for page 2 (the
-    // recorded case "rerank-with-page-two").
-    let fake = serving(vec![], &answer());
-    let mut request = a_request();
-    request.use_rerank = true;
-    request.page = 2;
-    let error = reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect_err("reranking needs page 1");
-    assert_eq!(
-        error,
-        ToolError::Validation("Reranking supports page 1 only".to_owned())
-    );
-    assert!(bodies(&fake).is_empty(), "no retrieval is sent");
-
-    // Without reranking, the page is asked for as before.
-    let fake = serving(vec![], &answer());
-    let mut request = a_request();
-    request.page = 2;
-    reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect("the retrieval answers");
-    assert_eq!(first_body(&fake)["page"], json!(2));
-
-    // Both refusals hold for a call without a model and for page 2: the missing model is
-    // reported, as criterion 6.10 comes before criterion 6.11.
-    let fake = serving(vec![], &answer());
-    request.use_rerank = true;
-    let error = client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect_err("reranking needs a model");
-    assert_eq!(
-        error,
-        ToolError::Configuration(
-            "RAGFLOW_DEFAULT_RERANK is not set; set it to a rerank model configured in RAGFlow"
-                .to_owned()
-        )
-    );
-    assert!(fake.requests().is_empty(), "no retrieval is sent");
-}
-
-#[tokio::test]
-async fn sends_rerank_candidates_count_for_a_large_page() {
-    // Criterion 6.12, approved change 8.12: v0.2.1 sends nothing, and RAGFlow rejects the
-    // call with its default of 64 candidates (the recorded case "rerank-with-a-large-page",
-    // with 100 there). A reranked answer that worked passes through as received.
-    let fake = serving(vec![], &answer());
-    let mut request = a_request();
-    request.use_rerank = true;
-    request.page_size = 80;
-    let result = reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect("a working reranked response passes through");
-    assert_eq!(result, answer());
-    let body = first_body(&fake);
-    assert_eq!(
-        keys(&body),
-        keys_with(&["rerank_id", "rerank_candidates_count"])
-    );
-    assert_eq!(body["rerank_candidates_count"], json!(80));
-
-    // 64 is the default of RAGFlow, and a large page without reranking is not reranked.
-    for (use_rerank, page_size, expected) in [
-        (true, 64, keys_with(&["rerank_id"])),
-        (
-            false,
-            80,
-            KEYS.iter().map(|key| (*key).to_owned()).collect(),
-        ),
+async fn sends_the_recorded_calls_that_asked_for_reranking_as_plain_retrievals() {
+    // Criterion 6.3, approved change 8.24: reranking is left out of this release. v0.2.1
+    // sends `rerank_id` in the three recorded calls that ask for it with a model, and
+    // `rerank_candidates_count` above 64 was the rule of criterion 6.12 before it was
+    // withdrawn with reranking. The port sends the body of v0.2.1 without `rerank_id`,
+    // whatever the page and the page size.
+    let cases: Vec<Value> = serde_json::from_str(RECORDED).expect("the recorded calls are JSON");
+    for name in [
+        "rerank-with-a-model",
+        "rerank-with-page-two",
+        "rerank-with-a-large-page",
     ] {
-        let fake = serving(vec![], &answer());
-        let mut request = a_request();
-        request.use_rerank = use_rerank;
-        request.page_size = page_size;
-        reranking_client(&fake.base_url())
-            .retrieval_query(&request)
-            .await
-            .expect("the retrieval answers");
+        let case = cases
+            .iter()
+            .find(|case| case["name"] == name)
+            .unwrap_or_else(|| panic!("{name} is recorded"));
         assert_eq!(
-            keys(&first_body(&fake)),
-            expected,
-            "rerank {use_rerank}, page_size {page_size}"
+            case["arguments"]["use_rerank"],
+            json!(true),
+            "{name}: the call asks for reranking"
         );
+        let fake = fake_with_responses(RESPONSES);
+        client(&fake.base_url())
+            .retrieval_query(&request_from(&case["arguments"]))
+            .await
+            .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+
+        let body = first_body(&fake);
+        let mut expected = case["requests"][0]["body"].clone();
+        expected
+            .as_object_mut()
+            .expect("a recorded body")
+            .remove("rerank_id");
+        assert_eq!(
+            body, expected,
+            "{name}: the body of v0.2.1 without rerank_id"
+        );
+        assert_eq!(keys(&body), KEYS, "{name}");
     }
 }
 
@@ -387,46 +276,14 @@ async fn fails_the_call_when_the_answer_reports_a_code() {
 }
 
 #[tokio::test]
-async fn fails_a_reranked_call_on_the_reported_failure_and_ends_with_the_hint() {
-    // Criteria 6.9, 6.13 and 6.14; approved change 8.10. The answer is the response set
-    // `retrieval_rerank_failed.json`: the rerank model has a base URL without a protocol
-    // (the recorded case "rerank-with-a-model-and-a-failed-call").
+async fn reports_the_captured_rerank_failure_as_a_failed_call() {
+    // Criterion 6.9, approved change 8.10. The answer is the response set
+    // `retrieval_rerank_failed.json`: that of a reranked retrieval whose rerank model has a
+    // base URL without a protocol. The port never asks for reranking (criterion 8.24) and
+    // sends no `rerank_id`; the hint that criterion 6.13 had is withdrawn with reranking,
+    // so the text is the message of RAGFlow alone.
     let fake = fake_with_responses(FAILED_RERANK);
-    let mut request = a_request();
-    request.use_rerank = true;
-    let error = reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect_err("the rerank model cannot be called");
-    assert_eq!(
-        error,
-        ToolError::Api(format!(
-            "RAGFlow returned code 100: UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.') {HINT}"
-        ))
-    );
-    // One retrieval, with the model: a failed reranked call is not retried without it.
-    let sent = bodies(&fake);
-    assert_eq!(sent.len(), 1, "no second request after a failed rerank");
-    assert_eq!(keys(&sent[0]), keys_with(&["rerank_id"]));
-
-    // The wording of another HTTP client gets the hint too.
-    let fake = FakeRagflow::start();
-    fake.send_code("POST", RETRIEVAL, 100, "InvalidURL('No scheme supplied')");
-    let error = reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect_err("the rerank model cannot be called");
-    assert_eq!(
-        error,
-        ToolError::Api(format!(
-            "RAGFlow returned code 100: InvalidURL('No scheme supplied') {HINT}"
-        ))
-    );
-
-    // A call that was not reranked gets the message without the hint: only a reranked
-    // call is about the rerank model.
-    let fake = fake_with_responses(FAILED_RERANK);
-    let error = reranking_client(&fake.base_url())
+    let error = client(&fake.base_url())
         .retrieval_query(&a_request())
         .await
         .expect_err("RAGFlow reports an error");
@@ -437,33 +294,10 @@ async fn fails_a_reranked_call_on_the_reported_failure_and_ends_with_the_hint() 
                 .to_owned()
         )
     );
-
-    // A reranked call whose message is about something else gets no hint either, ...
-    let fake = fake_with_responses(ERRORS);
-    let error = reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect_err("RAGFlow reports an error");
-    assert_eq!(
-        error,
-        ToolError::Api("RAGFlow returned code 102: `dataset_ids` is required.".to_owned())
-    );
-
-    // ... nor one whose message is not text, which comes as JSON.
-    let fake = FakeRagflow::start();
-    fake.script(
-        "POST",
-        RETRIEVAL,
-        &[json!({"code": 100, "message": {"error": "No scheme supplied"}})],
-    );
-    let error = reranking_client(&fake.base_url())
-        .retrieval_query(&request)
-        .await
-        .expect_err("RAGFlow reports an error");
-    assert_eq!(
-        error,
-        ToolError::Api(r#"RAGFlow returned code 100: {"error":"No scheme supplied"}"#.to_owned())
-    );
+    // One retrieval: a failed call is not retried.
+    let sent = bodies(&fake);
+    assert_eq!(sent.len(), 1, "no second request after a failure");
+    assert_eq!(keys(&sent[0]), KEYS);
 }
 
 #[tokio::test]
@@ -852,8 +686,7 @@ fn request_from(arguments: &Value) -> RetrievalRequest {
     if let Some(top_k) = arguments.get("top_k") {
         request.top_k = validate_top_k(top_k).expect("top_k is valid");
     }
-    // The handler reads `use_rerank` as true only for the JSON value true.
-    request.use_rerank = arguments.get("use_rerank") == Some(&Value::Bool(true));
+    // `use_rerank` is not read: reranking is left out of this release (criterion 8.24).
     // A name that is empty is not validated and acts like an absent one; a blank one
     // validates to empty text, which sends no filter either.
     if let Some(name) = arguments
@@ -895,21 +728,16 @@ async fn answers_what_v0_2_1_answered() {
     let mut replayed = Vec::new();
     for case in &cases {
         let name = case["name"].as_str().expect("a case has a name");
-        // A case with an approved difference is not replayed here: the rerank handling of
-        // the port has a test of its own for criteria 8.10 to 8.12, and the other
-        // differences are for the tool layer; deepening is a module of its own.
+        // A case with an approved difference is not replayed here: the calls that ask for
+        // reranking differ in the body (criterion 8.24; see
+        // `sends_the_recorded_calls_that_asked_for_reranking_as_plain_retrievals`), and the
+        // other differences are for the tool layer; deepening is a module of its own.
         if case.get("difference").is_some() || case["arguments"].get("deepening_level").is_some() {
             continue;
         }
 
-        // v0.2.1 reranks with its default model unless the setup of the case says otherwise.
         let fake = fake_with_responses(RESPONSES);
-        let model = case["setup"]["default_rerank"]
-            .as_str()
-            .filter(|model| !model.is_empty())
-            .unwrap_or(MODEL)
-            .to_owned();
-        let client = client(&fake.base_url()).with_default_rerank(Some(model));
+        let client = client(&fake.base_url());
 
         let result = client
             .retrieval_query(&request_from(&case["arguments"]))
@@ -967,7 +795,7 @@ async fn answers_what_v0_2_1_answered() {
             "document-filter-without-a-match",
             "document-filter-with-an-empty-name",
             "document-filter-with-a-blank-name",
-            "rerank-with-a-model",
+            "rerank-without-a-model",
         ],
         "every recorded call without an approved difference"
     );
