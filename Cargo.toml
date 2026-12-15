@@ -33,5 +33,6 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 async-openai = { version = "0.43.0", features = ["chat-completion"] }
 
 [dev-dependencies]
-tokio = { version = "1.54.1", features = ["test-util"] }
+rmcp = { version = "3.12.1", default-features = false, features = ["client"] }
+tokio = { version = "1.54.1", features = ["test-util", "io-util"] }
 wiremock = "0.6.5"

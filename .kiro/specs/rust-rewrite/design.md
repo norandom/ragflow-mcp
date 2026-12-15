@@ -49,7 +49,7 @@ else needs a line in this table.
 
 | Crate | Version at 2026-12-07 | Features |
 |---|---|---|
-| `rmcp` | 3.12.1 | `default-features = false`, `base64`, `macros`, `server`, `schemars` (`server` implies `schemars` and `transport-async-rw`; the crate has no `transport-io` feature) |
+| `rmcp` | 3.12.1 | `default-features = false`, `base64`, `macros`, `server`, `schemars` (`server` implies `schemars` and `transport-async-rw`; the crate has no `transport-io` feature); `client` in addition under `[dev-dependencies]`, for the client end of the in-process session of the tests (task 4.1) |
 | `reqwest` | 0.13.5 | `json`, default TLS (rustls); the client is built with the trust store of the operating system and with proxies disabled (task 2.1 confirms the feature names of 0.13.5) |
 | `tokio` | 1.54.1 | `rt-multi-thread`, `macros`, `io-std`, `signal` |
 | `serde` | 1.0.229 | `derive` |
