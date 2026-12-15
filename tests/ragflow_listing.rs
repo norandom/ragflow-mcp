@@ -1,5 +1,5 @@
-//! The dataset and document listings of the RAGFlow client against the fake (tasks 2.2
-//! and 2.3).
+//! The dataset and document listings of the RAGFlow client against the fake (tasks 2.2,
+//! 2.3 and 2.7).
 
 #[path = "fake_ragflow.rs"]
 mod fake_ragflow;
@@ -1002,8 +1002,8 @@ async fn keeps_every_field_of_the_chunks() {
 
 #[tokio::test]
 async fn returns_the_chunks_answer_whatever_its_shape() {
-    // The recorded cases "body-is-not-an-object" and "error-body-returned-as-a-result":
-    // the tool that calls the client decides what they mean for the caller.
+    // The recorded case "body-is-not-an-object": the tool that calls the client decides
+    // what such a body means for the caller.
     let fake = FakeRagflow::start();
     fake.script("GET", CHUNKS, &[json!([])]);
     let result = client(&fake.base_url())
@@ -1011,13 +1011,32 @@ async fn returns_the_chunks_answer_whatever_its_shape() {
         .await
         .expect("the fake answers");
     assert_eq!(result, json!([]));
+}
 
-    let error_body = json!({"code": 102, "message": "you don't own the document doc1"});
+#[tokio::test]
+async fn fails_the_call_when_the_chunks_answer_reports_a_code() {
+    // The recorded case "error-body-returned-as-a-result": v0.2.1 returned the error body
+    // as a result. The port fails the call with the message of RAGFlow (criteria 6.9 and
+    // 8.10).
     let fake = FakeRagflow::start();
-    fake.script("GET", CHUNKS, std::slice::from_ref(&error_body));
+    fake.send_code("GET", CHUNKS, 102, "you don't own the document doc1");
+    let error = client(&fake.base_url())
+        .get_document_chunks("ds1", "doc1")
+        .await
+        .expect_err("RAGFlow reports an error");
+    assert_eq!(
+        error,
+        ToolError::Api("RAGFlow returned code 102: you don't own the document doc1".to_owned())
+    );
+    assert_eq!(fake.requests_to("GET", CHUNKS).len(), 1);
+
+    // A code of 0 in another writing is the answer of a call that worked.
+    let body = json!({"code": 0.0, "data": {"chunks": [], "doc": {}, "total": 0}});
+    let fake = FakeRagflow::start();
+    fake.script("GET", CHUNKS, std::slice::from_ref(&body));
     let result = client(&fake.base_url())
         .get_document_chunks("ds1", "doc1")
         .await
-        .expect("the fake answers");
-    assert_eq!(result, error_body);
+        .expect("the code is 0");
+    assert_eq!(result, body);
 }

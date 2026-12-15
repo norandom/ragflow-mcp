@@ -107,8 +107,9 @@ impl RagflowClient {
     }
 
     /// Gives the client the default reranking model of the settings, which a retrieval with
-    /// `use_rerank` sends as `rerank_id` (criterion 6.3). `None` leaves every retrieval
-    /// without it.
+    /// `use_rerank` sends as `rerank_id` (criterion 6.3). `None` leaves a retrieval without
+    /// `rerank_id`, and makes one that asks for reranking fail before a request (criterion
+    /// 6.10).
     #[must_use]
     pub fn with_default_rerank(mut self, default_rerank: Option<String>) -> Self {
         self.default_rerank = default_rerank;

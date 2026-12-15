@@ -6,7 +6,9 @@
 //!
 //! [`RagflowClient::list_documents`] reads the pages of the document listing of a dataset
 //! the same way, until one of the conditions of criterion 3.9 ends the listing, and
-//! [`RagflowClient::get_document_chunks`] returns the chunks of a document as received.
+//! [`RagflowClient::get_document_chunks`] returns the chunks of a document as received, and
+//! fails the call for an answer whose `code` is other than 0, with ``reported_code``, as
+//! the retrieval does (criterion 6.9).
 
 use reqwest::Method;
 use serde_json::Value;
@@ -251,23 +253,50 @@ impl RagflowClient {
     }
 
     /// Requests the chunks of a document and returns the answer as received, whatever its
-    /// shape: the documented `{"code": 0, "data": {"chunks": [...], "doc": {...}, "total": n}}`
-    /// as well as a body whose `code` is not 0 (criterion 3.13). The tool that calls this
-    /// decides what such a body means for the caller.
+    /// shape (criterion 3.13): the documented
+    /// `{"code": 0, "data": {"chunks": [...], "doc": {...}, "total": n}}` as well as a body
+    /// that is not an object. An answer whose `code` is other than 0 fails the call with
+    /// the message of RAGFlow (criterion 6.9); v0.2.1 returned it as a result (criterion
+    /// 8.10).
     ///
     /// The caller gives both IDs as validated text.
     ///
     /// # Errors
     ///
-    /// The errors of [`Self::request`].
+    /// - The errors of [`Self::request`].
+    /// - [`ToolError::Api`] with `RAGFlow returned code {code}: {message}` for an answer
+    ///   whose `code` is other than 0 (criterion 6.9).
     pub async fn get_document_chunks(
         &self,
         dataset_id: &str,
         document_id: &str,
     ) -> Result<Value, ToolError> {
         let endpoint = format!("/api/v1/datasets/{dataset_id}/documents/{document_id}/chunks");
-        self.request(Method::GET, &endpoint, None, &[]).await
+        let result = self.request(Method::GET, &endpoint, None, &[]).await?;
+        if let Some(detail) = reported_code(&result) {
+            tracing::error!("Failed to get document chunks: {}", redact(&detail));
+            return Err(ToolError::Api(detail));
+        }
+        Ok(result)
     }
+}
+
+/// The failure of an answer that carries a `code` other than 0, as the retrieval and the
+/// chunks report it (criterion 6.9): `RAGFlow returned code {code}: {message}`, with the
+/// code and the message as [`shown`] gives them, and without `: {message}` when the answer
+/// holds no message. `None` for an answer without a `code` or with a `code` that is 0.
+pub(super) fn reported_code(result: &Value) -> Option<String> {
+    let code = result.get("code")?;
+    if code_is_zero(Some(code)) {
+        return None;
+    }
+    let mut detail = format!("RAGFlow returned code {}", shown(Some(code), ""));
+    let message = shown(result.get("message"), "");
+    if !message.is_empty() {
+        detail.push_str(": ");
+        detail.push_str(&message);
+    }
+    Some(detail)
 }
 
 /// Whether the `code` of a page is the 0 a listing goes on with: the number 0, also written
@@ -351,7 +380,43 @@ fn cached_entries(datasets: &[Value]) -> Vec<(String, String)> {
 mod tests {
     use serde_json::json;
 
-    use super::{cached_entries, code_is_zero, documents_total, number};
+    use super::{cached_entries, code_is_zero, documents_total, number, reported_code};
+
+    #[test]
+    fn reports_an_answer_whose_code_is_not_zero_with_its_code_and_message() {
+        // Text comes as it is, and anything else as JSON.
+        assert_eq!(
+            reported_code(&json!({"code": 102, "message": "`dataset_ids` is required."}))
+                .as_deref(),
+            Some("RAGFlow returned code 102: `dataset_ids` is required.")
+        );
+        assert_eq!(
+            reported_code(&json!({"code": 100, "message": "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"}))
+                .as_deref(),
+            Some("RAGFlow returned code 100: UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')")
+        );
+        assert_eq!(
+            reported_code(&json!({"code": "102", "message": {"detail": "none"}})).as_deref(),
+            Some(r#"RAGFlow returned code 102: {"detail":"none"}"#)
+        );
+        // Without a message, the text stops at the code.
+        for answer in [json!({"code": 102}), json!({"code": 102, "message": ""})] {
+            assert_eq!(
+                reported_code(&answer).as_deref(),
+                Some("RAGFlow returned code 102"),
+                "{answer}"
+            );
+        }
+        // A code of 0, in either writing, and an answer without a code are no failure.
+        for answer in [
+            json!({"code": 0, "message": "nothing"}),
+            json!({"code": 0.0}),
+            json!({"data": {"chunks": []}}),
+            json!([]),
+        ] {
+            assert_eq!(reported_code(&answer), None, "{answer}");
+        }
+    }
 
     #[test]
     fn counts_the_number_zero_and_false_as_the_code_of_a_good_page() {

@@ -1,4 +1,4 @@
-//! The retrieval request and the document filter.
+//! The retrieval request, the document filter and the handling of reranking.
 //!
 //! [`RagflowClient::retrieval_query`] sends one retrieval as the tools ask for it
 //! (criteria 6.1 to 6.7). [`RetrievalRequest`] holds the arguments, and
@@ -6,13 +6,19 @@
 //! document name is resolved in the first dataset by [`RagflowClient::find_document_by_name`],
 //! and the answer of RAGFlow comes back as received, with `metadata.document_filtering` when
 //! a name was resolved.
+//!
+//! Reranking follows criteria 6.9 to 6.14: a retrieval that asks for it needs a default
+//! reranking model and `page` 1, or it fails before a request is sent; a `page_size` above
+//! 64 sends `rerank_candidates_count`; an answer whose `code` is other than 0 fails the
+//! call, with a hint when the message of a reranked call reports a URL without protocol;
+//! and a failed reranked call is not retried.
 
 use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::error::ToolError;
 use crate::ragflow::RagflowClient;
-use crate::ragflow::listing::id_prefix;
+use crate::ragflow::listing::{id_prefix, reported_code};
 use crate::ragflow::lookup::{DocumentMatchResult, MatchStatus};
 use crate::validation::redact;
 
@@ -26,6 +32,15 @@ const DEFAULT_SIMILARITY_THRESHOLD: f64 = 0.2;
 const DEFAULT_PAGE: i64 = 1;
 /// The default of `page_size` (Table 3 of the requirements).
 const DEFAULT_PAGE_SIZE: i64 = 10;
+/// The number of rerank candidates RAGFlow takes by default; a reranked retrieval with a
+/// larger `page_size` names its own (criterion 6.12).
+const DEFAULT_RERANK_CANDIDATES: i64 = 64;
+/// The wordings of a message of RAGFlow that report a URL without protocol, as HTTP clients
+/// write it for a rerank model whose base URL has none (criterion 6.13, research.md 2.6).
+const URL_WITHOUT_PROTOCOL: [&str; 2] = [
+    "missing an 'http://' or 'https://' protocol",
+    "No scheme supplied",
+];
 
 /// A retrieval as the tools ask for it (criteria 1.9 and 6.1 to 6.5).
 ///
@@ -84,19 +99,36 @@ impl RagflowClient {
     /// outcome puts the match result under `metadata.document_filtering` of the answer. A
     /// best match without an ID that is text fails the call before a request (criterion
     /// 8.22). `rerank_id` follows when `use_rerank` is set and the client has a default
-    /// reranking model ([`Self::with_default_rerank`]).
+    /// reranking model ([`Self::with_default_rerank`]), with `rerank_candidates_count`
+    /// after it for a `page_size` above 64 (criterion 6.12).
+    ///
+    /// Reranking that is asked for without a model, or for a `page` other than 1, fails
+    /// before any request is sent (criteria 6.10 and 6.11). An answer whose `code` is
+    /// other than 0 fails the call with the message of RAGFlow, and the text of a reranked
+    /// call whose message reports a URL without protocol ends with the hint of criterion
+    /// 6.13; the call is not retried without reranking (criteria 6.9 and 6.14).
     ///
     /// # Errors
     ///
+    /// - [`ToolError::Configuration`] with `RAGFLOW_DEFAULT_RERANK is not set; set it to a
+    ///   rerank model configured in RAGFlow` when `use_rerank` is set and no default
+    ///   reranking model is configured; no request is sent (criterion 6.10).
+    /// - [`ToolError::Validation`] with `Reranking supports page 1 only` when `use_rerank`
+    ///   is set and `page` is not 1; no request is sent (criterion 6.11).
     /// - The errors of [`Self::find_document_by_name`] and of [`Self::request`].
     /// - [`ToolError::Other`] with `Document '{document name}' in dataset {dataset ID} has
     ///   no text ID to filter on` when the best match has no ID that is text; no request is
     ///   sent (criterion 8.22).
     /// - [`ToolError::Api`] with `Invalid response format from RAGFlow API` for an answer
     ///   that is JSON but not an object (criterion 6.6).
+    /// - [`ToolError::Api`] with `RAGFlow returned code {code}: {message}` for an answer
+    ///   whose `code` is other than 0 (criterion 6.9).
     /// - [`ToolError::Api`] with `Retrieval query failed: {detail}` when the answer holds a
     ///   `metadata` that is not an object, which v0.2.1 fails on too (criterion 8.23).
     pub async fn retrieval_query(&self, request: &RetrievalRequest) -> Result<Value, ToolError> {
+        // The rules of reranking come first, so that a call they refuse sends no request
+        // at all, not even the listing of a document filter (criteria 6.10 and 6.11).
+        let rerank_model = self.rerank_model_for(request)?;
         let mut body = body_of(request);
         let datasets = request.dataset_ids.join(",");
         let datasets_shown: String = datasets.chars().take(50).collect();
@@ -120,11 +152,13 @@ impl RagflowClient {
         } else {
             None
         };
-        // Rerank is opt-in, and needs a model.
-        if request.use_rerank
-            && let Some(default_rerank) = &self.default_rerank
-        {
-            body["rerank_id"] = json!(default_rerank);
+        if let Some(model) = rerank_model {
+            body["rerank_id"] = json!(model);
+            // RAGFlow takes 64 candidates by default, which does not cover a larger page
+            // (criterion 6.12).
+            if request.page_size > DEFAULT_RERANK_CANDIDATES {
+                body["rerank_candidates_count"] = json!(request.page_size);
+            }
         }
 
         let mut result = self
@@ -134,6 +168,22 @@ impl RagflowClient {
             return Err(ToolError::Api(
                 "Invalid response format from RAGFlow API".to_owned(),
             ));
+        }
+        // RAGFlow reports an error of the application itself with HTTP 200. v0.2.1 handed
+        // that body to the client as a result, which is how a broken rerank model went
+        // unnoticed (criterion 8.10). A failed reranked call is not retried (criterion 6.14).
+        if let Some(mut detail) = reported_code(&result) {
+            // The hint is for a reranked call only: its message is the one that can be
+            // about the rerank model (criterion 6.13).
+            if let Some(model) = rerank_model
+                && reports_url_without_protocol(&result["message"])
+            {
+                detail.push_str(&format!(
+                    " Check the base URL of rerank model '{model}' in RAGFlow: it must start with http:// or https://."
+                ));
+            }
+            tracing::error!("Retrieval query failed: {}", redact(&detail));
+            return Err(ToolError::Api(detail));
         }
         if let Some(matched) = document_match
             && let Some(entries) = result.as_object_mut()
@@ -214,6 +264,54 @@ impl RagflowClient {
         }
         Ok(matched)
     }
+
+    /// The reranking model that a retrieval which asks for reranking sends as `rerank_id`
+    /// (criterion 6.3), after the rules that hold before a request is sent.
+    ///
+    /// # Errors
+    ///
+    /// - [`ToolError::Configuration`] with `RAGFLOW_DEFAULT_RERANK is not set; set it to a
+    ///   rerank model configured in RAGFlow` when no model is configured; an empty name
+    ///   counts as none, because v0.2.1 reads an empty setting as no model (criterion
+    ///   6.10).
+    /// - [`ToolError::Validation`] with `Reranking supports page 1 only` for a `page` other
+    ///   than 1 (criterion 6.11).
+    fn rerank_model_for(&self, request: &RetrievalRequest) -> Result<Option<&str>, ToolError> {
+        if !request.use_rerank {
+            return Ok(None);
+        }
+        let Some(model) = self
+            .default_rerank
+            .as_deref()
+            .filter(|model| !model.is_empty())
+        else {
+            let detail =
+                "RAGFLOW_DEFAULT_RERANK is not set; set it to a rerank model configured in RAGFlow";
+            tracing::error!("Cannot rerank: {detail}");
+            return Err(ToolError::Configuration(detail.to_owned()));
+        };
+        if request.page != DEFAULT_PAGE {
+            tracing::warn!(
+                "Cannot rerank page {}: reranking supports page 1 only",
+                request.page
+            );
+            return Err(ToolError::Validation(
+                "Reranking supports page 1 only".to_owned(),
+            ));
+        }
+        Ok(Some(model))
+    }
+}
+
+/// Whether a message of RAGFlow reports a URL without protocol (criterion 6.13): text that
+/// holds one of the wordings of [`URL_WITHOUT_PROTOCOL`]. A message that is not text
+/// reports nothing.
+fn reports_url_without_protocol(message: &Value) -> bool {
+    message.as_str().is_some_and(|message| {
+        URL_WITHOUT_PROTOCOL
+            .iter()
+            .any(|wording| message.contains(wording))
+    })
 }
 
 /// The body of a retrieval: the keys of criterion 6.1 in their order, before the filter
