@@ -534,6 +534,10 @@ so that the port does not change behavior by accident.
 27. The server shall log the failure of a provider call with the text of the error of
     `async-openai`: for an error status, its status, its type and its message. v0.2.1 logs
     the text of the exception that its library raises.
+28. A chunk of a retrieval that is not an object, or whose content is not text, shall count
+    as a chunk without content: the pass goes on with the other chunks. v0.2.1 raises on it
+    before the provider is called, which ends the deepening, and answers a standard
+    retrieval, a second call to RAGFlow, without deepening metadata.
 
 ### Requirement 9: Process, logging and shutdown
 
