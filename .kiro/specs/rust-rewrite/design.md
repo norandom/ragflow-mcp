@@ -548,7 +548,7 @@ The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec
 without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
 found, decision 25 the same day, in a menu on the two differences that task 2.6 had found,
 and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27
-and 28 the same day, in a menu on the differences that task 3.1 had found. The last column
+to 29 the same day, in a menu on the differences that task 3.1 had found. The last column
 keeps the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
@@ -581,6 +581,7 @@ keeps the alternative each decision had, for the record.
 | 26 | Reranking, after the live run of task 1.6 showed that the rerank model configuration of RAGFlow does not work on the owner's instance | Leave it out of this release entirely (criterion 8.24): no `use_rerank` in either retrieval tool, no `RAGFLOW_DEFAULT_RERANK`, no `rerank_id`; taken up again when that configuration works. Criteria 6.10 to 6.14 and 8.11 and 8.12 are withdrawn, and criterion 10.10 is changed with them | Keep `use_rerank` in the tool schemas and refuse it before a request; keep the code of task 2.7 and drop only the release gate; or leave reranking out for good |
 | 27 | A provider key, site URL or site name with a character that cannot go into a request header (task 3.1) | An invalid provider configuration with a message that names the setting, then a standard retrieval (criterion 8.25) | Build the client and let each provider call fail with the error of the library, as v0.2.1 does; or fail the whole call with `Configuration Error: ...` |
 | 28 | Proxy settings of the process for the provider client (task 3.1) | Ignored, as for the client of RAGFlow (criterion 8.26) | Honour them for the provider client only; or for both clients, which changes criterion 3.14 |
+| 29 | The text of a failed provider call in the log (task 3.1) | The text of the error of `async-openai` (criterion 8.27) | Rewrite it into the wording that v0.2.1 logs |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five

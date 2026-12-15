@@ -531,6 +531,9 @@ so that the port does not change behavior by accident.
 26. The provider client shall ignore the proxy settings of the process, as the client of
     RAGFlow does (criterion 3.14). The OpenAI client of v0.2.1 follows them, so a user who
     reaches a provider only through a proxy reaches it in v0.2.1 and not in this release.
+27. The server shall log the failure of a provider call with the text of the error of
+    `async-openai`: for an error status, its status, its type and its message. v0.2.1 logs
+    the text of the exception that its library raises.
 
 ### Requirement 9: Process, logging and shutdown
 
