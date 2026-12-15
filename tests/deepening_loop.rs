@@ -208,6 +208,38 @@ fn report(final_query: &str, queries_used: &[&str], level: u8, log: &[Value]) ->
     })
 }
 
+/// `report` of the combined result of level 3: `merged` is true, and the report counts
+/// the chunks of the result before the cut (criterion 7.11).
+fn merged_report(
+    final_query: &str,
+    queries_used: &[&str],
+    level: u8,
+    log: &[Value],
+    unique_chunks: usize,
+) -> Value {
+    let mut merged = report(final_query, queries_used, level, log);
+    merged["merged"] = json!(true);
+    merged["unique_chunks"] = json!(unique_chunks);
+    merged
+}
+
+/// An answer of RAGFlow to a retrieval whose `data.chunks` are `chunks`.
+fn answer_with(chunks: Vec<Value>) -> Value {
+    json!({
+        "code": 0,
+        "data": {"total": chunks.len(), "chunks": chunks, "doc_aggs": {}},
+    })
+}
+
+/// A chunk of the search `search`, with an `id` and a `similarity`.
+fn passage(id: &str, similarity: f64, search: &str) -> Value {
+    json!({
+        "id": id,
+        "similarity": similarity,
+        "content": format!("Passage of the {search} search"),
+    })
+}
+
 /// The entry of an analysis in the log (criterion 7.12).
 fn analysis(pass: u8, needed: bool) -> Value {
     json!({
@@ -838,8 +870,8 @@ async fn level_3_runs_at_most_three_passes_and_four_searches() {
     assert_eq!(
         result,
         with_report(
-            answer("fourth"),
-            &report(
+            answer("first"),
+            &merged_report(
                 by_product,
                 &[QUERY, REFINED, by_region, by_product],
                 3,
@@ -850,10 +882,11 @@ async fn level_3_runs_at_most_three_passes_and_four_searches() {
                     refinement(2, by_region),
                     analysis(3, true),
                     refinement(3, by_product),
-                ]
+                ],
+                1
             )
         ),
-        "the last of four searches, with the report of three passes"
+        "the combined result of four searches that all found one chunk, with the report of three passes"
     );
     assert_eq!(
         rig.schemas(),
@@ -872,7 +905,158 @@ async fn level_3_runs_at_most_three_passes_and_four_searches() {
         [QUERY, REFINED, by_region, by_product],
         "four searches at most"
     );
-    assert_eq!(result["metadata"]["deepening"]["merged"], false);
+    assert_eq!(result["metadata"]["deepening"]["merged"], true);
+}
+
+#[tokio::test]
+async fn level_3_combines_the_chunks_of_every_search_into_the_answer_of_the_last_one() {
+    let rig = Rig::start();
+    rig.ragflow.script(
+        "POST",
+        RETRIEVAL,
+        &[
+            answer_with(vec![passage("a", 0.9, "first"), passage("b", 0.5, "first")]),
+            answer_with(vec![
+                passage("c", 0.95, "second"),
+                passage("a", 0.8, "second"),
+            ]),
+            answer_with(vec![
+                json!({"id": "d", "content": "Passage of the third search"}),
+            ]),
+        ],
+    );
+    let by_region = "revenue of Acme in 2024 by region";
+    rig.provider.set_answers(&[
+        REFINE,
+        &refinement_answer(REFINED),
+        REFINE,
+        &refinement_answer(by_region),
+        ENOUGH,
+    ]);
+
+    let result = retrieval_with_deepening(&rig.client, &rig.slot, &a_request(), 3)
+        .await
+        .expect("deepened");
+
+    assert_eq!(
+        result,
+        with_report(
+            answer_with(vec![
+                passage("c", 0.95, "second"),
+                passage("a", 0.9, "first"),
+                passage("b", 0.5, "first"),
+                json!({"id": "d", "content": "Passage of the third search"}),
+            ]),
+            &merged_report(
+                by_region,
+                &[QUERY, REFINED, by_region],
+                3,
+                &[
+                    analysis(1, true),
+                    refinement(1, REFINED),
+                    analysis(2, true),
+                    refinement(2, by_region),
+                    analysis(3, false),
+                ],
+                4
+            )
+        ),
+        "the last answer with the chunks of the three searches: each once, in the copy with the higher similarity, by similarity, a chunk without one last"
+    );
+    assert_eq!(
+        rig.schemas(),
+        [
+            "analysis",
+            "refinement",
+            "analysis",
+            "refinement",
+            "analysis"
+        ],
+        "no call to the provider builds the combined result"
+    );
+}
+
+#[tokio::test]
+async fn the_combined_list_is_cut_to_the_page_size_of_the_call() {
+    let rig = Rig::start();
+    rig.ragflow.script(
+        "POST",
+        RETRIEVAL,
+        &[
+            answer_with(vec![passage("a", 0.9, "first")]),
+            answer_with(vec![
+                passage("b", 0.8, "second"),
+                passage("c", 0.7, "second"),
+            ]),
+        ],
+    );
+    rig.provider
+        .set_answers(&[REFINE, &refinement_answer(REFINED), ENOUGH]);
+    let mut request = a_request();
+    request.page_size = 2;
+
+    let result = retrieval_with_deepening(&rig.client, &rig.slot, &request, 3)
+        .await
+        .expect("deepened");
+
+    assert_eq!(
+        result["data"]["chunks"],
+        json!([passage("a", 0.9, "first"), passage("b", 0.8, "second")])
+    );
+    assert_eq!(result["data"]["total"], 3, "the chunks before the cut");
+    assert_eq!(result["metadata"]["deepening"]["unique_chunks"], 3);
+}
+
+#[tokio::test]
+async fn level_3_combines_the_searches_in_hand_when_the_budget_ends_the_loop_early() {
+    let rig = Rig::start();
+    rig.ragflow.script(
+        "POST",
+        RETRIEVAL,
+        &[
+            answer_with(vec![passage("a", 0.9, "first")]),
+            answer_with(vec![passage("b", 0.8, "second")]),
+        ],
+    );
+    rig.provider.script(vec![
+        content(REFINE),
+        content(&refinement_answer(REFINED)),
+        Step::Failure(ProviderReply::hang()),
+    ]);
+    let provider = rig.slot.provider().expect("configured");
+
+    let result = deepen(
+        &rig.client,
+        provider.as_ref(),
+        &a_request(),
+        3,
+        Duration::from_secs(1),
+    )
+    .await
+    .expect("the results in hand");
+
+    assert_eq!(
+        result,
+        with_report(
+            answer_with(vec![
+                passage("a", 0.9, "first"),
+                passage("b", 0.8, "second")
+            ]),
+            &merged_report(
+                REFINED,
+                &[QUERY, REFINED],
+                3,
+                &[analysis(1, true), refinement(1, REFINED)],
+                2
+            )
+        ),
+        "the combined result of the two searches in hand, with the entries written so far"
+    );
+    assert_eq!(
+        rig.schemas(),
+        ["analysis", "refinement", "analysis"],
+        "the third call hung, and none came after the budget"
+    );
 }
 
 #[tokio::test]

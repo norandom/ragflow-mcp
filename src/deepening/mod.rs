@@ -5,12 +5,15 @@
 //! from the settings, and [`prompts`] holds the questions and the inputs they get from a
 //! retrieval. The loop is here: [`retrieval_with_deepening`] retrieves with the original
 //! query and then runs the passes of the level that was asked for, as far as the time
-//! budget allows, and puts what it did under `metadata.deepening` of the answer. The
-//! combined result of level 3 comes with task 3.4.
+//! budget allows, and puts what it did under `metadata.deepening` of the answer. At
+//! level 3 the answer is the combined result of every search that succeeded
+//! ([`combine_searches`]).
 
 pub mod llm;
 pub mod prompts;
 
+use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::fmt;
 use std::future::Future;
 use std::time::Duration;
@@ -19,7 +22,7 @@ use serde_json::{Value, json};
 use tokio::time::{Instant, timeout_at};
 
 use crate::deepening::llm::ProviderSlot;
-use crate::deepening::prompts::{Analysis, Refinement, analysis_prompt, refinement_prompt};
+use crate::deepening::prompts::{Analysis, Refinement, analysis_prompt, chunks, refinement_prompt};
 use crate::error::ToolError;
 use crate::ragflow::RagflowClient;
 use crate::ragflow::retrieval::RetrievalRequest;
@@ -30,6 +33,8 @@ use crate::validation::{redact, validate_query};
 pub const BUDGET: Duration = Duration::from_secs(60);
 /// The most passes a level asks for (Table 8 of the requirements).
 const MAX_PASSES: u8 = 3;
+/// The level whose result combines every search of the call (Table 8 of the requirements).
+const COMBINED_LEVEL: u8 = 3;
 
 /// One question to the provider, sent as one chat-completion request.
 ///
@@ -97,7 +102,7 @@ pub trait Provider {
 }
 
 /// Runs the retrieval `request` with query deepening of `level` (criteria 7.1 to 7.3, 7.9
-/// to 7.12, 7.14 and 7.15).
+/// to 7.12, 7.14, 7.15 and 7.17).
 ///
 /// Level 0 runs the standard retrieval and makes no call to the provider (criterion 7.1).
 /// From level 1 on the provider comes from `slot`: when it is not configured or its
@@ -142,7 +147,9 @@ pub async fn retrieval_with_deepening(
 /// re-search that fails, and the budget that runs out all end the loop, which gives the
 /// result of the last search that succeeded with the entries of the log written so far
 /// (criterion 7.9). The answer carries `metadata.deepening` (criteria 7.11 and 7.12). At
-/// level 3 the result is the one of the last search, until the combined result of task 3.4.
+/// level 3, when more than one search succeeded, the answer is the combined result of them
+/// all ([`combine_searches`], criterion 7.17), built without a call to the provider, also
+/// when the budget ended the loop early; otherwise it is the answer of the last search.
 ///
 /// `budget` is [`BUDGET`] in the release; a test gives a shorter one. The provider is a
 /// generic parameter so that the loop can run on a task that needs `Send`.
@@ -179,6 +186,9 @@ where
         Searched::Failed(error) => return Err(error),
         Searched::OutOfBudget => return Err(budget_error()),
     };
+    // The answers of the searches that succeeded, in their order: the combined result of
+    // level 3 is built from them (criterion 7.17).
+    let mut succeeded = vec![current.clone()];
     let mut run = Run::new(&request.query, level);
     for pass in 1..=passes(level) {
         tracing::info!("Starting deepening pass {pass}");
@@ -187,7 +197,10 @@ where
         )
         .await
         {
-            Some(response) => current = response,
+            Some(response) => {
+                current = response;
+                succeeded.push(current.clone());
+            }
             None => break,
         }
     }
@@ -195,6 +208,18 @@ where
         "Query deepening completed. {} searches ran.",
         run.queries_used.len()
     );
+    if level >= COMBINED_LEVEL && succeeded.len() > 1 {
+        // Built without a call to the provider, also when the budget ended the loop early
+        // (criterion 7.17); one search alone leaves its answer as it is.
+        let found = collected(&succeeded);
+        run.merged(found.len());
+        current = combined(current, &found, page_size(request));
+        tracing::info!(
+            "Combined {} chunks from the {} searches that succeeded",
+            found.len(),
+            succeeded.len()
+        );
+    }
     attach(&mut current, run.metadata())?;
     Ok(current)
 }
@@ -368,6 +393,10 @@ struct Run {
     level: u8,
     /// One entry per completed analysis and one per completed refinement.
     log: Vec<Value>,
+    /// The number of chunks the combined result holds before the cut, when the answer
+    /// combines several searches (criterion 7.17); `None` when the answer is that of one
+    /// search.
+    combined: Option<usize>,
 }
 
 impl Run {
@@ -379,6 +408,7 @@ impl Run {
             queries_used: vec![original_query.to_owned()],
             level,
             log: Vec::new(),
+            combined: None,
         }
     }
 
@@ -387,19 +417,28 @@ impl Run {
         self.queries_used.push(query);
     }
 
-    /// `metadata.deepening`: the keys of criterion 7.11 in the order it lists them. The
-    /// result combines several searches from task 3.4 on, so `merged` is false here and
-    /// `unique_chunks` does not come.
+    /// Notes that the answer combines the searches that succeeded and holds
+    /// `unique_chunks` chunks before the cut.
+    fn merged(&mut self, unique_chunks: usize) {
+        self.combined = Some(unique_chunks);
+    }
+
+    /// `metadata.deepening`: the keys of criterion 7.11 in the order it lists them, with
+    /// `unique_chunks` after `searches_run` when the answer combines several searches.
     fn metadata(&self) -> Value {
-        json!({
+        let mut report = json!({
             "original_query": self.original_query,
             "final_query": self.final_query,
             "queries_used": self.queries_used,
             "deepening_level": self.level,
             "refinement_log": self.log,
-            "merged": false,
+            "merged": self.combined.is_some(),
             "searches_run": self.queries_used.len(),
-        })
+        });
+        if let Some(unique_chunks) = self.combined {
+            report["unique_chunks"] = json!(unique_chunks);
+        }
+        report
     }
 }
 
@@ -452,15 +491,151 @@ fn attach(answer: &mut Value, deepening: Value) -> Result<(), ToolError> {
     Ok(())
 }
 
+/// The combined result of level 3 (criterion 7.17): the answer of the last search with
+/// the chunks of every search that succeeded in place of its own.
+///
+/// `responses` holds the answers of the searches that succeeded, in their order, and the
+/// last one is the one the result is built on: every field of it stays as RAGFlow sent
+/// it, except its chunks, wherever criterion 7.4 looks for them, and the `total` next to
+/// them. The list holds each chunk once: a chunk that several searches found stays in the
+/// copy with the highest `similarity`; the chunks are ordered by `similarity`, highest
+/// first, a chunk without a numeric `similarity` last, and chunks of equal `similarity`
+/// in the order of their discovery; then the list is cut to `page_size`. The `total` is
+/// set to the number of chunks before the cut, and an answer without a `total` gets
+/// none. The function makes no call, so the result is built the same way when the budget
+/// ended deepening early.
+///
+/// An empty `responses` gives `Value::Null`.
+#[must_use]
+pub fn combine_searches(responses: &[Value], page_size: u64) -> Value {
+    let Some(last) = responses.last() else {
+        return Value::Null;
+    };
+    combined(last.clone(), &collected(responses), page_size)
+}
+
+/// The chunks of every search together, before the cut: each chunk once and in the order
+/// of [`combine_searches`].
+///
+/// A chunk is one that several searches found by its `id`. The copy with the higher
+/// `similarity` stays, where the chunk was first found; the sort is stable, so chunks of
+/// equal `similarity` keep the order of their discovery.
+fn collected(responses: &[Value]) -> Vec<Value> {
+    let mut found: Vec<Value> = Vec::new();
+    // Where the chunk of an `id` is in `found`.
+    let mut seen: HashMap<&Value, usize> = HashMap::new();
+    for response in responses {
+        for chunk in chunks(response) {
+            let Some(id) = identity(chunk) else {
+                found.push(chunk.clone());
+                continue;
+            };
+            match seen.get(id).copied() {
+                Some(at) => {
+                    if higher(chunk, &found[at]) {
+                        found[at] = chunk.clone();
+                    }
+                }
+                None => {
+                    seen.insert(id, found.len());
+                    found.push(chunk.clone());
+                }
+            }
+        }
+    }
+    found.sort_by(order);
+    found
+}
+
+/// What makes a chunk one that several searches found: its `id`. A chunk that is not an
+/// object, or whose `id` is missing or `null`, is never a repeat of another.
+fn identity(chunk: &Value) -> Option<&Value> {
+    chunk.as_object()?.get("id").filter(|id| !id.is_null())
+}
+
+/// The `similarity` of a chunk when it is a number.
+fn similarity(chunk: &Value) -> Option<f64> {
+    chunk.get("similarity")?.as_f64()
+}
+
+/// Whether the copy `chunk` of a chunk takes the place of the copy `kept` of it: by a
+/// higher `similarity` only, so a copy without one never does.
+fn higher(chunk: &Value, kept: &Value) -> bool {
+    match (similarity(chunk), similarity(kept)) {
+        (Some(found), Some(before)) => found > before,
+        (Some(_), None) => true,
+        (None, _) => false,
+    }
+}
+
+/// The order of the combined list (criterion 7.17): by `similarity`, highest first; a
+/// chunk without a numeric `similarity` last; chunks of equal `similarity` in the order
+/// of their discovery, which the stable sort keeps.
+fn order(first: &Value, second: &Value) -> Ordering {
+    match (similarity(first), similarity(second)) {
+        (Some(one), Some(two)) => two.partial_cmp(&one).unwrap_or(Ordering::Equal),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+/// The answer of the last search as the combined result: `found` takes the place of its
+/// chunks, wherever criterion 7.4 looks for them, cut to `page_size`, and the `total`
+/// next to the chunks, when the answer has one, counts the chunks before the cut.
+///
+/// The documented shape keeps its `chunks` key, and `data.total` is its `total`. For a
+/// `data` array the `total` is the one at the top level. An answer whose `data` is
+/// neither an object nor an array has no place for the list, so `data` becomes an object
+/// with the list as its `chunks`.
+fn combined(last: Value, found: &[Value], page_size: u64) -> Value {
+    let keep = found
+        .len()
+        .min(usize::try_from(page_size).unwrap_or(usize::MAX));
+    let kept = Value::Array(found[..keep].to_vec());
+    let before_cut = json!(found.len());
+    let mut answer = last;
+    if let Some(data) = answer.get_mut("data").and_then(Value::as_object_mut) {
+        data.insert("chunks".to_owned(), kept);
+        if let Some(total) = data.get_mut("total") {
+            *total = before_cut;
+        }
+        return answer;
+    }
+    let Some(fields) = answer.as_object_mut() else {
+        // Not an object, so there is nothing to put the list into.
+        return answer;
+    };
+    let data = if fields.get("data").is_some_and(Value::is_array) {
+        kept
+    } else {
+        json!({ "chunks": kept })
+    };
+    fields.insert("data".to_owned(), data);
+    if let Some(total) = fields.get_mut("total") {
+        *total = before_cut;
+    }
+    answer
+}
+
+/// The `page_size` of the call as a number of chunks. The validation of a tool lets only
+/// 1 to 100 through; a negative one cuts the list to nothing.
+fn page_size(request: &RetrievalRequest) -> u64 {
+    u64::try_from(request.page_size).unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
     use serde_json::{Value, json};
 
-    use super::{BUDGET, Run, analysis_entry, attach, passes, refinement_entry};
+    use super::{
+        BUDGET, Run, analysis_entry, attach, combine_searches, page_size, passes, refinement_entry,
+    };
     use crate::deepening::prompts::{Analysis, Refinement};
     use crate::error::ToolError;
+    use crate::ragflow::retrieval::RetrievalRequest;
 
     /// The keys of an object, in their order.
     fn keys(value: &Value) -> Vec<&str> {
@@ -469,6 +644,28 @@ mod tests {
             .expect("an object")
             .keys()
             .map(String::as_str)
+            .collect()
+    }
+
+    /// A chunk of the search `search` with an `id` and a `similarity`.
+    fn chunk(id: &str, similarity: f64, search: &str) -> Value {
+        json!({"id": id, "similarity": similarity, "search": search})
+    }
+
+    /// An answer of RAGFlow whose `data.chunks` are `items`, in the documented shape.
+    fn answer(items: &[Value]) -> Value {
+        json!({
+            "code": 0,
+            "data": {"total": items.len(), "chunks": items, "doc_aggs": {}},
+        })
+    }
+
+    /// The `id`s of the chunks of `value`, in their order; empty text where a chunk has
+    /// none.
+    fn ids(value: &Value) -> Vec<&str> {
+        super::chunks(value)
+            .iter()
+            .map(|item| item["id"].as_str().unwrap_or_default())
             .collect()
     }
 
@@ -638,5 +835,269 @@ mod tests {
                 "Invalid response format from RAGFlow API".to_owned()
             ))
         );
+    }
+
+    #[test]
+    fn a_chunk_found_by_two_searches_appears_once_in_the_copy_with_the_higher_similarity() {
+        let first = answer(&[chunk("a", 0.4, "first"), chunk("b", 0.5, "first")]);
+        let second = answer(&[chunk("a", 0.8, "second")]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(
+            result["data"]["chunks"],
+            json!([
+                {"id": "a", "similarity": 0.8, "search": "second"},
+                {"id": "b", "similarity": 0.5, "search": "first"},
+            ]),
+            "once, in the copy with the higher similarity, and ordered by it"
+        );
+    }
+
+    #[test]
+    fn a_later_copy_with_a_lower_similarity_does_not_take_the_place_of_the_one_found_first() {
+        let first = answer(&[chunk("a", 0.8, "first")]);
+        let second = answer(&[chunk("a", 0.4, "second")]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(ids(&result), ["a"]);
+        assert_eq!(result["data"]["chunks"][0]["search"], "first");
+    }
+
+    #[test]
+    fn copies_of_a_chunk_of_equal_similarity_keep_the_one_found_first() {
+        let first = answer(&[chunk("a", 0.5, "first")]);
+        let second = answer(&[chunk("a", 0.5, "second")]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(ids(&result), ["a"]);
+        assert_eq!(result["data"]["chunks"][0]["search"], "first");
+    }
+
+    #[test]
+    fn chunks_without_an_id_are_all_kept() {
+        let without = json!({"content": "no id"});
+        let null_id = json!({"id": null, "content": "a null id"});
+        let first = answer(&[without.clone(), without]);
+        let second = answer(&[json!({"content": "no id"}), null_id.clone(), null_id]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(result["data"]["chunks"].as_array().map(Vec::len), Some(5));
+    }
+
+    #[test]
+    fn a_chunk_without_a_numeric_similarity_sorts_last() {
+        let none = json!({"id": "none", "content": "no similarity"});
+        let text = json!({"id": "text", "similarity": "0.9"});
+        let first = answer(&[none, text, chunk("low", 0.1, "first")]);
+        let second = answer(&[chunk("high", 0.99, "second")]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(ids(&result), ["high", "low", "none", "text"]);
+    }
+
+    #[test]
+    fn chunks_of_equal_similarity_keep_the_order_of_discovery() {
+        let first = answer(&[
+            chunk("x", 0.5, "first"),
+            chunk("y", 0.7, "first"),
+            chunk("z", 0.5, "first"),
+        ]);
+        let second = answer(&[chunk("w", 0.7, "second"), chunk("v", 0.9, "second")]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(ids(&result), ["v", "y", "w", "x", "z"]);
+    }
+
+    #[test]
+    fn the_list_is_cut_to_the_page_size_and_total_counts_the_chunks_before_the_cut() {
+        let first = answer(&[
+            chunk("a", 0.1, "first"),
+            chunk("b", 0.9, "first"),
+            chunk("c", 0.5, "first"),
+        ]);
+        let second = answer(&[chunk("d", 0.7, "second"), chunk("e", 0.3, "second")]);
+
+        let result = combine_searches(&[first, second], 3);
+
+        assert_eq!(ids(&result), ["b", "d", "c"]);
+        assert_eq!(result["data"]["total"], 5, "the chunks before the cut");
+    }
+
+    #[test]
+    fn an_answer_without_a_total_gets_none() {
+        let first = answer(&[chunk("a", 0.5, "first")]);
+        let last = json!({
+            "code": 0,
+            "data": {"chunks": [chunk("b", 0.9, "last")], "doc_aggs": {}},
+        });
+
+        let result = combine_searches(&[first, last], 10);
+
+        assert_eq!(keys(&result["data"]), ["chunks", "doc_aggs"]);
+    }
+
+    #[test]
+    fn chunks_are_read_from_data_chunks_and_from_a_data_array() {
+        let mut object = answer(&[chunk("a", 0.5, "first")]);
+        object["total"] = json!(99);
+        let list = json!({"code": 0, "total": 99, "data": [chunk("b", 0.9, "second")]});
+
+        let on_the_list = combine_searches(&[object.clone(), list.clone()], 10);
+        assert_eq!(
+            on_the_list,
+            json!({
+                "code": 0,
+                "total": 2,
+                "data": [
+                    {"id": "b", "similarity": 0.9, "search": "second"},
+                    {"id": "a", "similarity": 0.5, "search": "first"},
+                ],
+            }),
+            "a `data` array is the list, and the `total` at the top level counts"
+        );
+
+        let on_the_object = combine_searches(&[list, object], 10);
+        assert_eq!(ids(&on_the_object), ["b", "a"]);
+        assert_eq!(on_the_object["data"]["total"], 2);
+        assert_eq!(
+            on_the_object["total"], 99,
+            "a `total` that is not next to the chunks is not touched"
+        );
+    }
+
+    #[test]
+    fn every_other_field_of_the_last_answer_is_kept() {
+        let first = answer(&[chunk("a", 0.5, "first")]);
+        let last = json!({
+            "code": 0,
+            "message": "ok",
+            "data": {
+                "doc_aggs": {"doc1": 1},
+                "total": 1,
+                "chunks": [chunk("b", 0.9, "last")],
+            },
+            "metadata": {"document_filtering": {"status": "not_found"}},
+        });
+
+        let result = combine_searches(&[first, last], 10);
+
+        assert_eq!(keys(&result), ["code", "message", "data", "metadata"]);
+        assert_eq!(keys(&result["data"]), ["doc_aggs", "total", "chunks"]);
+        assert_eq!(ids(&result), ["b", "a"]);
+        assert_eq!(result["data"]["total"], 2);
+        assert_eq!(result["message"], "ok");
+        assert_eq!(result["data"]["doc_aggs"], json!({"doc1": 1}));
+        assert_eq!(
+            result["metadata"],
+            json!({"document_filtering": {"status": "not_found"}})
+        );
+    }
+
+    #[test]
+    fn a_last_answer_whose_data_is_neither_an_object_nor_an_array_gets_the_documented_shape() {
+        let first = answer(&[chunk("a", 0.5, "first"), chunk("b", 0.8, "first")]);
+        for data in [json!(null), json!("none"), json!(7)] {
+            let last = json!({"code": 0, "data": data, "total": 1});
+
+            let result = combine_searches(&[first.clone(), last], 10);
+
+            assert_eq!(keys(&result), ["code", "data", "total"]);
+            assert_eq!(ids(&result), ["b", "a"]);
+            assert_eq!(keys(&result["data"]), ["chunks"]);
+            assert_eq!(result["total"], 2);
+        }
+
+        let result = combine_searches(&[first, json!({"code": 0})], 10);
+
+        assert_eq!(keys(&result), ["code", "data"]);
+        assert_eq!(ids(&result), ["b", "a"]);
+    }
+
+    #[test]
+    fn one_answer_gives_its_own_chunks() {
+        let only = answer(&[chunk("b", 0.9, "only"), chunk("a", 0.5, "only")]);
+
+        let result = combine_searches(std::slice::from_ref(&only), 10);
+
+        assert_eq!(result, only);
+    }
+
+    #[test]
+    fn a_copy_with_a_similarity_takes_the_place_of_one_without_and_not_the_other_way() {
+        let first = answer(&[
+            json!({"id": "a", "content": "none"}),
+            chunk("b", 0.5, "first"),
+        ]);
+        let second = answer(&[
+            chunk("a", 0.3, "second"),
+            json!({"id": "b", "content": "none"}),
+        ]);
+
+        let result = combine_searches(&[first, second], 10);
+
+        assert_eq!(
+            result["data"]["chunks"],
+            json!([
+                {"id": "b", "similarity": 0.5, "search": "first"},
+                {"id": "a", "similarity": 0.3, "search": "second"},
+            ]),
+            "for a the copy with the similarity stays; for b the one found first does"
+        );
+    }
+
+    #[test]
+    fn the_page_size_of_a_call_counts_chunks_and_a_negative_one_nothing() {
+        let mut request = RetrievalRequest::new(vec!["ds1".to_owned()], "a query".to_owned());
+        request.page_size = 7;
+        assert_eq!(page_size(&request), 7);
+
+        request.page_size = -1;
+        assert_eq!(page_size(&request), 0);
+    }
+
+    #[test]
+    fn no_answer_gives_null() {
+        assert_eq!(combine_searches(&[], 10), Value::Null);
+    }
+
+    #[test]
+    fn a_last_answer_that_is_not_an_object_comes_back_as_it_is() {
+        let first = answer(&[chunk("a", 0.5, "first")]);
+
+        let result = combine_searches(&[first, json!([])], 10);
+
+        assert_eq!(result, json!([]));
+    }
+
+    #[test]
+    fn the_report_of_a_combined_answer_counts_its_chunks_after_searches_run() {
+        let mut run = Run::new("original", 3);
+        run.sent("first refined".to_owned());
+        run.merged(7);
+
+        let report = run.metadata();
+
+        assert_eq!(
+            keys(&report),
+            [
+                "original_query",
+                "final_query",
+                "queries_used",
+                "deepening_level",
+                "refinement_log",
+                "merged",
+                "searches_run",
+                "unique_chunks",
+            ]
+        );
+        assert_eq!(report["merged"], true);
+        assert_eq!(report["searches_run"], 2);
+        assert_eq!(report["unique_chunks"], 7);
     }
 }
