@@ -528,6 +528,9 @@ so that the port does not change behavior by accident.
     line that says the call falls back, and shall answer with a standard retrieval, as
     criterion 7.14 says. v0.2.1 has no such check: it puts the key into the environment and
     lets the library of the provider fail each request with its own error.
+26. The provider client shall ignore the proxy settings of the process, as the client of
+    RAGFlow does (criterion 3.14). The OpenAI client of v0.2.1 follows them, so a user who
+    reaches a provider only through a proxy reaches it in v0.2.1 and not in this release.
 
 ### Requirement 9: Process, logging and shutdown
 
