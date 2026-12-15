@@ -375,6 +375,76 @@ async fn sends_no_document_ids_and_still_the_match_result_when_no_document_match
 }
 
 #[tokio::test]
+async fn fails_before_a_retrieval_when_the_best_match_has_no_text_id() {
+    // Approved change 8.22: v0.2.1 fails with the text of a Python type error.
+    // One match, and the document has no ID.
+    let documents = vec![
+        json!({"name": "Revenue notes.pdf", "update_time": 1}),
+        document("doc2", "Other.pdf", 2),
+    ];
+    let fake = serving(documents, &answer());
+    let mut request = a_request();
+    request.document_name = Some("NOTES".to_owned());
+
+    let error = client(&fake.base_url())
+        .retrieval_query(&request)
+        .await
+        .expect_err("the matched document has no ID");
+
+    assert_eq!(
+        error,
+        ToolError::Other(
+            "Document 'Revenue notes.pdf' in dataset ds1 has no text ID to filter on".to_owned()
+        )
+    );
+    assert_eq!(fake.requests_to("GET", DOCUMENTS).len(), 1, "one listing");
+    assert!(bodies(&fake).is_empty(), "no retrieval is sent");
+
+    // Several matches, and the best one has a number as its ID.
+    let documents = vec![
+        json!({"id": 7, "name": "Q4 2024 summary.docx", "update_time": 2}),
+        document("d3", "Q4 2024 summary.pdf", 1),
+    ];
+    let fake = serving(documents, &answer());
+    let mut request = a_request();
+    request.document_name = Some("Summary".to_owned());
+
+    let error = client(&fake.base_url())
+        .retrieval_query(&request)
+        .await
+        .expect_err("the best match has a number as its ID");
+
+    assert_eq!(
+        error,
+        ToolError::Other(
+            "Document 'Q4 2024 summary.docx' in dataset ds1 has no text ID to filter on".to_owned()
+        )
+    );
+    assert_eq!(fake.requests_to("GET", DOCUMENTS).len(), 1, "one listing");
+    assert!(bodies(&fake).is_empty(), "no retrieval is sent");
+
+    // Only the best match filters: a number as the ID of another match changes nothing.
+    let documents = vec![
+        document("d2", "Q4 2024 summary.docx", 2),
+        json!({"id": 7, "name": "Q4 2024 summary.pdf", "update_time": 1}),
+    ];
+    let fake = serving(documents, &answer());
+    let mut request = a_request();
+    request.document_name = Some("Summary".to_owned());
+
+    let result = client(&fake.base_url())
+        .retrieval_query(&request)
+        .await
+        .expect("the best match has an ID that is text");
+
+    assert_eq!(first_body(&fake)["document_ids"], json!(["d2"]));
+    assert_eq!(
+        result["metadata"]["document_filtering"]["status"],
+        "multiple_matches"
+    );
+}
+
+#[tokio::test]
 async fn keeps_the_metadata_of_the_answer_and_puts_the_filter_into_it() {
     let answer = json!({
         "code": 0,

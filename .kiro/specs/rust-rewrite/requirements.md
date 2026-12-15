@@ -499,6 +499,14 @@ so that the port does not change behavior by accident.
 21. When two matches of a document name have the same score and both hold an array as
     `update_time`, the server shall answer with the status `error` and no match, as criterion
     5.10 says. v0.2.1 orders two arrays as Python orders lists.
+22. When a document name is resolved and the best match has no `id` or an `id` that is not
+    text, the server shall fail the call with `Error: Document '{document name}' in dataset
+    {dataset ID} has no text ID to filter on`, with the name of the best match, and shall
+    send no retrieval. v0.2.1 fails with the text of a Python type error.
+23. When a document name was resolved and the answer of RAGFlow holds a `metadata` that is
+    not an object, the server shall fail the call with `API Error: Retrieval query failed:
+    metadata of the answer is not an object`. v0.2.1 fails with `API Error: Retrieval query
+    failed: {Python type error}`.
 
 ### Requirement 9: Process, logging and shutdown
 

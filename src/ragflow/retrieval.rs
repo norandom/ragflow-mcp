@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::error::ToolError;
 use crate::ragflow::RagflowClient;
-use crate::ragflow::listing::{id_prefix, shown};
+use crate::ragflow::listing::id_prefix;
 use crate::ragflow::lookup::{DocumentMatchResult, MatchStatus};
 use crate::validation::redact;
 
@@ -81,17 +81,21 @@ impl RagflowClient {
     /// `page_size`, in that order, with the values of `request` as they are. A document
     /// name that is not empty is resolved in the first dataset: one match or several add
     /// `document_ids` with the best match, and `not_found` and `error` add none; every
-    /// outcome puts the match result under `metadata.document_filtering` of the answer.
-    /// `rerank_id` follows when `use_rerank` is set and the client has a default reranking
-    /// model ([`Self::with_default_rerank`]).
+    /// outcome puts the match result under `metadata.document_filtering` of the answer. A
+    /// best match without an ID that is text fails the call before a request (criterion
+    /// 8.22). `rerank_id` follows when `use_rerank` is set and the client has a default
+    /// reranking model ([`Self::with_default_rerank`]).
     ///
     /// # Errors
     ///
     /// - The errors of [`Self::find_document_by_name`] and of [`Self::request`].
+    /// - [`ToolError::Other`] with `Document '{document name}' in dataset {dataset ID} has
+    ///   no text ID to filter on` when the best match has no ID that is text; no request is
+    ///   sent (criterion 8.22).
     /// - [`ToolError::Api`] with `Invalid response format from RAGFlow API` for an answer
     ///   that is JSON but not an object (criterion 6.6).
     /// - [`ToolError::Api`] with `Retrieval query failed: {detail}` when the answer holds a
-    ///   `metadata` that is not an object, which v0.2.1 fails on too.
+    ///   `metadata` that is not an object, which v0.2.1 fails on too (criterion 8.23).
     pub async fn retrieval_query(&self, request: &RetrievalRequest) -> Result<Value, ToolError> {
         let mut body = body_of(request);
         let datasets = request.dataset_ids.join(",");
@@ -152,6 +156,12 @@ impl RagflowClient {
     /// Resolves `document_name` in the dataset `dataset_id`, adds `document_ids` to `body`
     /// when a document was found (criteria 6.2 and 6.5), and gives the match result for
     /// the metadata.
+    ///
+    /// # Errors
+    ///
+    /// - [`ToolError::Other`] with `Document '{document name}' in dataset {dataset ID} has
+    ///   no text ID to filter on` when the best match has no ID that is text (criterion
+    ///   8.22); nothing is added to `body` then.
     async fn filter_document(
         &self,
         body: &mut Value,
@@ -161,12 +171,27 @@ impl RagflowClient {
         let matched = self
             .find_document_by_name(dataset_id, document_name)
             .await?;
+        // Criterion 8.22: v0.2.1 fails on such an ID in its log line, with the text of a
+        // Python type error; the port fails the call with a clear text and sends no request.
+        if matches!(
+            matched.status,
+            MatchStatus::SingleMatch | MatchStatus::MultipleMatches
+        ) && !matches!(matched.document_id, Some(Value::String(_)))
+        {
+            let name = matched.document_name.as_deref().unwrap_or("");
+            let detail =
+                format!("Document '{name}' in dataset {dataset_id} has no text ID to filter on");
+            tracing::error!("Retrieval query failed: {}", redact(&detail));
+            return Err(ToolError::Other(detail));
+        }
         let best_name = matched.document_name.as_deref().unwrap_or("");
-        // An ID that is not text is shown as JSON; v0.2.1 fails on one in these log lines.
+        // A found document has an ID that is text (criterion 8.22), cut as the log line of
+        // v0.2.1 cuts it.
         let best_id = matched
             .document_id
             .as_ref()
-            .map_or_else(String::new, |id| id_prefix(&shown(Some(id), "")).to_owned());
+            .and_then(Value::as_str)
+            .map_or("", id_prefix);
         let dataset = id_prefix(dataset_id);
         match matched.status {
             MatchStatus::SingleMatch => {

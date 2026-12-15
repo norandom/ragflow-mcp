@@ -541,7 +541,8 @@ least one task.
 
 The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec, decisions
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
-without a rule, and decision 24 the same day, in a menu on the difference that task 2.5 had
+without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
+found, and decision 25 the same day, in a menu on the two differences that task 2.6 had
 found. The last column keeps the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
@@ -570,6 +571,7 @@ found. The last column keeps the alternative each decision had, for the record.
 | 22 | Differences that tasks 1.4, 2.1, 2.2 and 2.3 found in v0.2.1 | Kept as built; Requirement 8 lists them (criteria 8.14 to 8.18) | Match v0.2.1 in each case, or leave the difference open |
 | 23 | Dataset cache of the client | One cache per client; the server has one client (task 4.3) | A constructor that takes a shared cache |
 | 24 | Two matches of equal score with arrays as `update_time` | `error` with no match, as criterion 5.10 says (criterion 8.21) | Order two arrays as Python does, as v0.2.1 does; or leave the difference open |
+| 25 | The two differences that task 2.6 found in v0.2.1: a best match whose `id` is missing or not text, and an answer whose `metadata` is not an object | Fail the call before a request with a clear text (criterion 8.22); keep the port's text (criterion 8.23) | Send the request with the ID as the listing reported it, as the port did, or fail with the text of a Python type error, as v0.2.1 does; and for `metadata`, the text of v0.2.1, `Retrieval query failed: {Python type error}` |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
