@@ -624,7 +624,7 @@ mod tests {
             "POST",
             "/api/v1/retrieval",
             100,
-            "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')",
+            "UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")",
         );
         let response = client(Duration::from_secs(10))
             .post(format!("{}/api/v1/retrieval", fake.base_url()))
@@ -637,7 +637,7 @@ mod tests {
         assert_eq!(body["code"], 100);
         assert_eq!(
             body["message"],
-            "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"
+            "UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")"
         );
         assert_eq!(
             fake.requests()[0].body_json().expect("JSON")["rerank_id"],

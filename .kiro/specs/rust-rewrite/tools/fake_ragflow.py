@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         rerank = body.get("rerank_id")
         if rerank == "rerank-multilingual-v3.0":
             # What RAGFlow returns when the rerank provider's URL has no scheme.
-            return self._send({"code": 100, "message": "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"})
+            return self._send({"code": 100, "message": "UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")"})
         if rerank == "missing-model":
             return self._send({"code": 100, "message": "Model rerank missing-model not found"})
         page, size = int(body.get("page", 1)), int(body.get("page_size", 30))

@@ -2,7 +2,10 @@
 
 The files here hold what the Python implementation of commit `ed6c753` produces. They
 were recorded on 2026-12-14 with Python 3.12 from the code of that commit, before any
-change to it, and they are the reference of the Rust tests.
+change to it, and they are the reference of the Rust tests. The files of
+`record_tool_text.py` were recorded again on 2026-12-15 with the same result, and with one
+case more for four tools: `captured-shape`, which runs against the answers captured from
+the owner's instance (`../ragflow/captured_2026-12-15.json`).
 
 | File | Holds | Recorder |
 |---|---|---|
@@ -57,3 +60,7 @@ does not list the difference yet. Two things in the request logs are v0.2.1's an
 port's: its HTTP client sends a request a second time when the server closes the
 connection without an answer, and a name lookup lists the datasets up to three times
 before it reports that a dataset is not found.
+
+The recorder gives each case its `difference` as Requirement 8 lists it, among them the
+rules of the owner's menu of 2026-12-14 (criteria 8.15 and 8.18 to 8.20), so recording
+again gives these files as they are.

@@ -1,12 +1,13 @@
 {
-  "about": "The answer of RAGFlow to a reranked retrieval whose rerank model has a base URL without a protocol. The message is what RAGFlow's server_error_response makes of the exception. This is the failure that research.md 2.6 of the rust-rewrite spec describes and that tools/fake_ragflow.py of the spec reproduces; the answer of the owner's instance is captured by task 1.6.",
+  "about": "The answer of the owner's instance to a reranked retrieval whose rerank model has a base URL without a protocol, captured on 2026-12-15 (task 1.6 of the rust-rewrite spec). This is the failure that research.md 2.6 of the spec describes and that `tools/fake_ragflow.py` of the spec reproduces.",
   "routes": [
     {
       "method": "POST",
       "path": "/api/v1/retrieval",
       "body": {
         "code": 100,
-        "message": "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"
+        "data": null,
+        "message": "UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")"
       }
     }
   ]

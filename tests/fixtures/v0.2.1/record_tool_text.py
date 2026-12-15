@@ -16,6 +16,11 @@ requests that v0.2.1 sent and the text it returned. Where the Rust server has to
 something else, the case says so in `difference` with the criterion that approves it, or
 in `open` when the spec does not list the difference yet.
 
+The cases named `captured-shape` run against `captured_2026-12-15.json`: the answers of
+the owner's instance of 2026-12-15 (task 1.6 of the rust-rewrite spec), with text and
+names replaced. They record what v0.2.1 makes of a dataset page without `total`, of
+the fields of that instance and of a retrieval page of five.
+
 v0.2.1 runs as a client sees it: an MCP session in this process whose RAGFlow client
 talks to a stand-in on localhost. The stand-in replays the responses of the case and
 answers nothing that is not scripted. No setting of the machine is read: the settings
@@ -48,11 +53,16 @@ DEEPENING = (
 DOCUMENTED = "documented_v1x.json"
 DOCUMENTED_ERRORS = "documented_v1x_errors.json"
 RERANK_FAILED = "retrieval_rerank_failed.json"
+CAPTURED = "captured_2026-12-15.json"
 
 DATASETS = ("GET", "/api/v1/datasets")
 DOCUMENTS = ("GET", "/api/v1/datasets/ds_finance/documents")
 CHUNKS = ("GET", "/api/v1/datasets/ds_finance/documents/doc_summary_docx/chunks")
 RETRIEVAL = ("POST", "/api/v1/retrieval")
+
+# The dataset and the document that `captured_2026-12-15.json` answers for.
+CAPTURED_DATASET = "ds_c01"
+CAPTURED_DOCUMENT = "doc_c01"
 
 LIST_DATASETS = "ragflow_list_datasets"
 LIST_DOCUMENTS = "ragflow_list_documents"
@@ -259,9 +269,9 @@ def rejected(name, tool, arguments, **note):
     return case(name, tool, arguments, sdk=True, **note)
 
 
-def undecided(expected):
-    """A difference that Requirement 8 does not list yet."""
-    return {"criterion": "none yet", "expected": expected}
+def ruled(criterion, expected):
+    """A difference that Requirement 8 lists, with the criterion that approves it."""
+    return {"criterion": criterion, "expected": expected}
 
 
 def cases():
@@ -318,6 +328,7 @@ def cases():
             case("empty-instance", LIST_DATASETS, {}, overrides=[
                 reply(DATASETS, {"code": 0, "data": [], "total": 0}),
             ]),
+            case("captured-shape", LIST_DATASETS, {}, responses=CAPTURED),
         ],
         LIST_DOCUMENTS: [
             case("documented-shape", LIST_DOCUMENTS, {"dataset_id": "ds_finance"}),
@@ -339,11 +350,15 @@ def cases():
             case("data-is-not-an-object", LIST_DOCUMENTS, {"dataset_id": "ds_finance"}, overrides=[
                 reply(DOCUMENTS, {"code": 0, "data": []}),
             ]),
+            case("captured-shape", LIST_DOCUMENTS, {"dataset_id": CAPTURED_DATASET}, responses=CAPTURED),
         ],
         GET_CHUNKS: [
             case("documented-shape", GET_CHUNKS, chunk_arguments),
             case("body-is-not-an-object", GET_CHUNKS, chunk_arguments, overrides=[reply(CHUNKS, [])]),
             case("error-body-returned-as-a-result", GET_CHUNKS, chunk_arguments, responses=DOCUMENTED_ERRORS, difference=error_body),
+            case("captured-shape", GET_CHUNKS, {
+                "dataset_id": CAPTURED_DATASET, "document_id": CAPTURED_DOCUMENT,
+            }, responses=CAPTURED),
         ],
         LIST_SESSIONS: [
             case("no-session", LIST_SESSIONS, {}),
@@ -390,6 +405,10 @@ def cases():
             case("deepening-without-a-provider", RETRIEVE, retrieval(deepening_level=2)),
             case("non-ascii-text", RETRIEVE, retrieval(), overrides=[reply(RETRIEVAL, non_ascii)], difference={"criterion": "8.5"}),
             case("error-body-returned-as-a-result", RETRIEVE, retrieval(), responses=DOCUMENTED_ERRORS, difference=error_body),
+            # The capture asked for a page of five, and its answer is that page.
+            case("captured-shape", RETRIEVE, {
+                "dataset_ids": [CAPTURED_DATASET], "query": QUERY, "page_size": 5,
+            }, responses=CAPTURED),
         ],
         RETRIEVE_BY_NAME: [
             case("one-name", RETRIEVE_BY_NAME, by_name("Finance 2024")),
@@ -475,14 +494,14 @@ def cases():
         ]),
         failed("datasets-total-is-not-a-number", LIST_DATASETS, {}, overrides=[
             reply(DATASETS, {"code": 0, "data": [ds_finance], "total": "two"}),
-        ], open=undecided("the port checks the shape of a page (criteria 3.7 to 3.12); a total that is not a number has no rule yet")),
+        ], difference=ruled("8.15", "API Error: Failed to list datasets: total is not a number")),
         failed("documents-second-page-fails", LIST_DOCUMENTS, {"dataset_id": "ds_finance"}, overrides=[
             reply(DOCUMENTS, {"code": 0, "data": {"docs": [doc_pdf], "total": 2}}),
             reply(DOCUMENTS, status=500),
         ]),
         failed("documents-total-is-not-a-number", LIST_DOCUMENTS, {"dataset_id": "ds_finance"}, overrides=[
             reply(DOCUMENTS, {"code": 0, "data": {"docs": [doc_pdf], "total": "two"}}),
-        ], open=undecided("the port checks the shape of a page (criteria 3.7 to 3.12); a total that is not a number has no rule yet")),
+        ], difference=ruled("8.15", "API Error: Failed to list documents: total is not a number")),
         failed("retrieval-document-filter-listing-fails", RETRIEVE, retrieval(document_name="Q4 2024 summary.pdf"), overrides=[
             reply(DOCUMENTS, status=500),
         ]),
@@ -502,36 +521,37 @@ def cases():
         misconfigured("key-too-short", configured(
             {"RAGFLOW_BASE_URL": "http://127.0.0.1:9/", "RAGFLOW_API_KEY": "short"}, "empty.json",
         )),
-        misconfigured("file-is-not-json", configured({}, "broken.json"), open=undecided(
-            "the text after the colon is the message of the JSON parser, which differs (task 1.4)",
+        misconfigured("file-is-not-json", configured({}, "broken.json"), difference=ruled(
+            "8.18",
+            "Configuration Error: Invalid JSON in tests/fixtures/v0.2.1/config/broken.json: {message of the JSON parser of the port}",
         )),
-        misconfigured("file-is-not-an-object", configured({}, "list.json"), open=undecided(
-            "v0.2.1 wraps this message in `Failed to load configuration: `; task 1.4 gives the message alone",
+        misconfigured("file-is-not-an-object", configured({}, "list.json"), difference=ruled(
+            "8.18", "Configuration Error: config.json must contain a JSON object",
         )),
     ]
 
     other = [
-        broken("url-is-not-text", configured({}, "url_number.json"), open=undecided(
-            "Configuration Error: RAGFLOW_BASE_URL in {path} must be a string (task 1.4); needs an entry in Requirement 8",
+        broken("url-is-not-text", configured({}, "url_number.json"), difference=ruled(
+            "8.18", "Configuration Error: RAGFLOW_BASE_URL in {path} must be a string",
         )),
-        broken("key-is-not-text", configured({}, "key_number.json"), open=undecided(
-            "Configuration Error: RAGFLOW_API_KEY in {path} must be a string (task 1.4); needs an entry in Requirement 8",
+        broken("key-is-not-text", configured({}, "key_number.json"), difference=ruled(
+            "8.18", "Configuration Error: RAGFLOW_API_KEY in {path} must be a string",
         )),
     ]
 
     sdk = [
-        rejected("documents-without-a-dataset-id", LIST_DOCUMENTS, {}, open=undecided(
-            "the text of the port for a missing argument has no rule yet",
+        rejected("documents-without-a-dataset-id", LIST_DOCUMENTS, {}, difference=ruled(
+            "8.19", "Validation Error: Dataset ID must be a non-empty string",
         )),
         rejected("documents-with-a-dataset-id-that-is-a-number", LIST_DOCUMENTS, {"dataset_id": 5}, difference=wrong_type),
-        rejected("chunks-without-a-document-id", GET_CHUNKS, {"dataset_id": "ds_finance"}, open=undecided(
-            "the text of the port for a missing argument has no rule yet",
+        rejected("chunks-without-a-document-id", GET_CHUNKS, {"dataset_id": "ds_finance"}, difference=ruled(
+            "8.19", "Validation Error: Document ID must be a non-empty string",
         )),
-        rejected("reset-without-a-dataset-id", RESET_SESSION, {}, open=undecided(
-            "the text of the port for a missing argument has no rule yet",
+        rejected("reset-without-a-dataset-id", RESET_SESSION, {}, difference=ruled(
+            "8.19", "Validation Error: Dataset ID must be a non-empty string",
         )),
-        rejected("retrieval-without-a-query", RETRIEVE, {"dataset_ids": ["ds_finance"]}, open=undecided(
-            "the text of the port for a missing argument has no rule yet",
+        rejected("retrieval-without-a-query", RETRIEVE, {"dataset_ids": ["ds_finance"]}, difference=ruled(
+            "8.19", "Validation Error: Query must be a non-empty string",
         )),
         rejected("retrieval-with-dataset-ids-that-are-a-string", RETRIEVE, {"dataset_ids": "ds_finance", "query": QUERY}, difference=wrong_type),
         rejected("retrieval-with-a-dataset-id-that-is-a-number", RETRIEVE, {"dataset_ids": [5], "query": QUERY}, difference=wrong_type),
@@ -542,18 +562,18 @@ def cases():
         rejected("retrieval-with-a-boolean-threshold", RETRIEVE, retrieval(similarity_threshold=True), difference=wrong_type),
         rejected("retrieval-with-use-rerank-as-a-string", RETRIEVE, retrieval(use_rerank="yes"), difference=wrong_type),
         rejected("retrieval-with-a-deepening-level-that-is-a-string", RETRIEVE, retrieval(deepening_level="2"), difference=wrong_type),
-        rejected("retrieval-with-a-deepening-level-above-three", RETRIEVE, retrieval(deepening_level=4), open=undecided(
-            "Validation Error: Deepening level must be between 0 and 3 (criterion 4.6)",
+        rejected("retrieval-with-a-deepening-level-above-three", RETRIEVE, retrieval(deepening_level=4), difference=ruled(
+            "8.20", "Validation Error: Deepening level must be between 0 and 3 (criterion 4.6)",
         )),
-        rejected("retrieval-with-a-deepening-level-below-zero", RETRIEVE, retrieval(deepening_level=-1), open=undecided(
-            "a retrieval without deepening (criterion 4.6)",
+        rejected("retrieval-with-a-deepening-level-below-zero", RETRIEVE, retrieval(deepening_level=-1), difference=ruled(
+            "8.20", "a standard retrieval without deepening (criterion 4.6)",
         )),
         rejected("retrieval-by-name-with-dataset-names-that-are-a-string", RETRIEVE_BY_NAME, {
             "dataset_names": "Finance 2024",
             "query": QUERY,
         }, difference=wrong_type),
-        rejected("documents-by-name-without-a-dataset-name", DOCUMENTS_BY_NAME, {}, open=undecided(
-            "the text of the port for a missing argument has no rule yet",
+        rejected("documents-by-name-without-a-dataset-name", DOCUMENTS_BY_NAME, {}, difference=ruled(
+            "8.19", "Validation Error: Dataset name must be a non-empty string",
         )),
     ]
 

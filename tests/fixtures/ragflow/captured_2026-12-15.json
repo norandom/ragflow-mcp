@@ -1,0 +1,2529 @@
+{
+  "about": "The answers of the owner's instance of RAGFlow, captured on 2026-12-15 (task 1.6 of the rust-rewrite spec) with `rerank_diagnose.py`: the four routes that the port uses. Field names and their order are those of the instance. IDs, names and text are replaced by `make_captured_set.py`, which also lists what is kept. The replies of a route are given in turn and the last one answers every further request.",
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets",
+      "body": {
+        "code": 0,
+        "data": [
+          {
+            "avatar": null,
+            "chunk_count": 2071,
+            "chunk_method": "naive",
+            "create_date": "Thu, 27 Nov 2025 00:55:39 GMT",
+            "create_time": 1764176139351,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 12,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c01",
+            "language": "English",
+            "name": "Dataset 01",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 265678,
+            "update_date": "Thu, 27 Nov 2025 03:05:56 GMT",
+            "update_time": 1764183956207,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 1702,
+            "chunk_method": "naive",
+            "create_date": "Thu, 27 Nov 2025 00:20:10 GMT",
+            "create_time": 1764174010630,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 43,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c02",
+            "language": "English",
+            "name": "Dataset 02",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 226107,
+            "update_date": "Thu, 27 Nov 2025 02:31:47 GMT",
+            "update_time": 1764181907593,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 4755,
+            "chunk_method": "naive",
+            "create_date": "Mon, 03 Nov 2025 01:08:42 GMT",
+            "create_time": 1762103322428,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 11,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c03",
+            "language": "English",
+            "name": "dataset_03",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 670109,
+            "update_date": "Mon, 03 Nov 2025 21:01:13 GMT",
+            "update_time": 1762174873632,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 2229,
+            "chunk_method": "naive",
+            "create_date": "Sun, 28 Sep 2025 13:35:58 GMT",
+            "create_time": 1759037758312,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 5,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c04",
+            "language": "English",
+            "name": "Dataset 04",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 292401,
+            "update_date": "Sun, 28 Sep 2025 16:06:47 GMT",
+            "update_time": 1759046807316,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 4196,
+            "chunk_method": "naive",
+            "create_date": "Sun, 28 Sep 2025 13:33:28 GMT",
+            "create_time": 1759037608253,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 3,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c05",
+            "language": "English",
+            "name": "Dataset 05",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 600768,
+            "update_date": "Mon, 03 Nov 2025 02:13:12 GMT",
+            "update_time": 1762107192413,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 448,
+            "chunk_method": "naive",
+            "create_date": "Sun, 28 Sep 2025 13:33:19 GMT",
+            "create_time": 1759037599103,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 3,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c06",
+            "language": "English",
+            "name": "Dataset 06",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 58918,
+            "update_date": "Mon, 03 Nov 2025 01:00:08 GMT",
+            "update_time": 1762102808522,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 5629,
+            "chunk_method": "naive",
+            "create_date": "Sun, 28 Sep 2025 13:29:47 GMT",
+            "create_time": 1759037387567,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 5,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c07",
+            "language": "English",
+            "name": "Dataset 07",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 763194,
+            "update_date": "Mon, 03 Nov 2025 22:36:35 GMT",
+            "update_time": 1762180595667,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 11059,
+            "chunk_method": "naive",
+            "create_date": "Wed, 24 Sep 2025 22:18:09 GMT",
+            "create_time": 1758723489571,
+            "created_by": "tenant_1",
+            "description": null,
+            "document_count": 7,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c08",
+            "language": "English",
+            "name": "Dataset 08",
+            "pagerank": 0,
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 1394667,
+            "update_date": "Thu, 25 Sep 2025 02:12:27 GMT",
+            "update_time": 1758737547709,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": null,
+            "chunk_count": 2876,
+            "chunk_method": "book",
+            "create_date": "Mon, 22 Sep 2025 17:06:11 GMT",
+            "create_time": 1758531971950,
+            "created_by": "tenant_1",
+            "description": "  ",
+            "document_count": 6,
+            "embedding_model": "text-embedding-3-small@OpenAI",
+            "id": "ds_c09",
+            "language": "English",
+            "name": "Dataset 09",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "entity_types": [
+                  "organization",
+                  "person",
+                  "geo",
+                  "event",
+                  "category"
+                ],
+                "method": "light",
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              },
+              "topn_tags": 3
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 545295,
+            "update_date": "Mon, 22 Sep 2025 18:06:43 GMT",
+            "update_time": 1758535603092,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 257,
+            "chunk_method": "naive",
+            "create_date": "Wed, 30 Jul 2025 15:33:57 GMT",
+            "create_time": 1753860837734,
+            "created_by": "tenant_1",
+            "description": "  ",
+            "document_count": 2,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c10",
+            "language": "English",
+            "name": "Dataset 10",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 76069,
+            "update_date": "Sun, 28 Sep 2025 13:32:43 GMT",
+            "update_time": 1759037563704,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 593,
+            "chunk_method": "naive",
+            "create_date": "Sun, 20 Jul 2025 02:13:16 GMT",
+            "create_time": 1752948796368,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 11, for the tests.",
+            "document_count": 3,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c11",
+            "language": "English",
+            "name": "Dataset 11",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 381816,
+            "update_date": "Mon, 03 Nov 2025 01:12:35 GMT",
+            "update_time": 1762103555472,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 1128,
+            "chunk_method": "naive",
+            "create_date": "Sat, 19 Jul 2025 23:09:25 GMT",
+            "create_time": 1752937765034,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 12, for the tests.",
+            "document_count": 13,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c12",
+            "language": "English",
+            "name": "Archive 2012",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 396961,
+            "update_date": "Sun, 20 Jul 2025 00:25:33 GMT",
+            "update_time": 1752942333733,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 608,
+            "chunk_method": "naive",
+            "create_date": "Sat, 19 Jul 2025 17:17:59 GMT",
+            "create_time": 1752916679115,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 13, for the tests.",
+            "document_count": 10,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c13",
+            "language": "English",
+            "name": "Archive 2013",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": true,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 181420,
+            "update_date": "Sat, 19 Jul 2025 23:09:12 GMT",
+            "update_time": 1752937752121,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Thu, 17 Jul 2025 21:13:43 GMT",
+            "create_time": 1752758023587,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 14, for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c14",
+            "language": "English",
+            "name": "Dataset 14",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Thu, 17 Jul 2025 21:15:50 GMT",
+            "update_time": 1752758150437,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 36481,
+            "chunk_method": "naive",
+            "create_date": "Tue, 15 Jul 2025 16:17:04 GMT",
+            "create_time": 1752567424934,
+            "created_by": "tenant_1",
+            "description": "Dataset 15 (draft), for the tests.",
+            "document_count": 206,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c15",
+            "language": "English",
+            "name": "XR15",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 12907432,
+            "update_date": "Sat, 19 Jul 2025 02:21:21 GMT",
+            "update_time": 1752862881908,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 2691,
+            "chunk_method": "naive",
+            "create_date": "Mon, 14 Jul 2025 03:35:23 GMT",
+            "create_time": 1752435323454,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 16, for the tests.",
+            "document_count": 191,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c16",
+            "language": "English",
+            "name": "Dataset 16",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": true,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 1493581,
+            "update_date": "Tue, 02 Jun 2026 16:42:58 GMT",
+            "update_time": 1780389778204,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 3889,
+            "chunk_method": "naive",
+            "create_date": "Mon, 14 Jul 2025 00:34:52 GMT",
+            "create_time": 1752424492002,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 17, for the tests.",
+            "document_count": 15,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c17",
+            "language": "English",
+            "name": "Dataset 17",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 2694224,
+            "update_date": "Mon, 14 Jul 2025 07:29:31 GMT",
+            "update_time": 1752449371824,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 16:48:48 GMT",
+            "create_time": 1752396528908,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 18, for the tests.",
+            "document_count": 0,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c18",
+            "language": "English",
+            "name": "Dataset 18",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Sun, 13 Jul 2025 16:49:09 GMT",
+            "update_time": 1752396549926,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 16:48:07 GMT",
+            "create_time": 1752396487264,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 19, for the tests.",
+            "document_count": 6,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c19",
+            "language": "English",
+            "name": "Dataset 19",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Sun, 20 Jul 2025 02:13:02 GMT",
+            "update_time": 1752948782294,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 658,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 16:47:44 GMT",
+            "create_time": 1752396464432,
+            "created_by": "tenant_1",
+            "description": "Dataset 20 (draft), for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c20",
+            "language": "English",
+            "name": "Dataset 20",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 122067,
+            "update_date": "Mon, 22 Sep 2025 15:55:52 GMT",
+            "update_time": 1758527752690,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 16:47:16 GMT",
+            "create_time": 1752396436001,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 21, for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c21",
+            "language": "English",
+            "name": "Dataset 21",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Mon, 22 Sep 2025 17:11:58 GMT",
+            "update_time": 1758532318293,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 16:46:41 GMT",
+            "create_time": 1752396401263,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 22, for the tests.",
+            "document_count": 0,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c22",
+            "language": "English",
+            "name": "Dataset 22",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Sun, 13 Jul 2025 16:46:57 GMT",
+            "update_time": 1752396417711,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 749,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 14:13:45 GMT",
+            "create_time": 1752387225305,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 23, for the tests.",
+            "document_count": 3,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c23",
+            "language": "English",
+            "name": "Dataset 23",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 267803,
+            "update_date": "Sun, 13 Jul 2025 16:28:19 GMT",
+            "update_time": 1752395299182,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 01:37:17 GMT",
+            "create_time": 1752341837386,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 24, for the tests.",
+            "document_count": 0,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c24",
+            "language": "English",
+            "name": "XR24",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Sun, 13 Jul 2025 01:37:33 GMT",
+            "update_time": 1752341853710,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 2995,
+            "chunk_method": "naive",
+            "create_date": "Sun, 13 Jul 2025 00:18:18 GMT",
+            "create_time": 1752337098609,
+            "created_by": "tenant_1",
+            "description": "Dataset 25 (draft), for the tests.",
+            "document_count": 4,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c25",
+            "language": "English",
+            "name": "Dataset 25",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 1369931,
+            "update_date": "Sun, 13 Jul 2025 02:23:38 GMT",
+            "update_time": 1752344618285,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 813,
+            "chunk_method": "naive",
+            "create_date": "Sat, 12 Jul 2025 23:30:50 GMT",
+            "create_time": 1752334250066,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 26, for the tests.",
+            "document_count": 2,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c26",
+            "language": "English",
+            "name": "Dataset 26",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 227273,
+            "update_date": "Sun, 13 Jul 2025 00:38:52 GMT",
+            "update_time": 1752338332191,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 182,
+            "chunk_method": "naive",
+            "create_date": "Sat, 12 Jul 2025 23:25:53 GMT",
+            "create_time": 1752333953023,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 27, for the tests.",
+            "document_count": 2,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c27",
+            "language": "English",
+            "name": "Dataset 27",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 88236,
+            "update_date": "Sun, 13 Jul 2025 02:44:46 GMT",
+            "update_time": 1752345886563,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 470,
+            "chunk_method": "naive",
+            "create_date": "Sat, 12 Jul 2025 23:24:37 GMT",
+            "create_time": 1752333877295,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 28, for the tests.",
+            "document_count": 4,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c28",
+            "language": "English",
+            "name": "Dataset 28",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 131224,
+            "update_date": "Sun, 13 Jul 2025 00:13:12 GMT",
+            "update_time": 1752336792454,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 9470,
+            "chunk_method": "naive",
+            "create_date": "Sat, 12 Jul 2025 23:21:22 GMT",
+            "create_time": 1752333682103,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 29, for the tests.",
+            "document_count": 13,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c29",
+            "language": "English",
+            "name": "Dataset 29",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 1628321,
+            "update_date": "Wed, 24 Sep 2025 23:19:01 GMT",
+            "update_time": 1758727141436,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 450,
+            "chunk_method": "naive",
+            "create_date": "Sat, 12 Jul 2025 23:16:33 GMT",
+            "create_time": 1752333393593,
+            "created_by": "tenant_1",
+            "description": "Dataset 30 (draft), for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c30",
+            "language": "English",
+            "name": "Dataset 30",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 161784,
+            "update_date": "Sun, 13 Jul 2025 15:33:28 GMT",
+            "update_time": 1752392008603,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 58936,
+            "chunk_method": "naive",
+            "create_date": "Wed, 09 Jul 2025 01:29:22 GMT",
+            "create_time": 1751995762040,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 31, for the tests.",
+            "document_count": 48,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c31",
+            "language": "English",
+            "name": "Dataset 31",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 11684145,
+            "update_date": "Wed, 12 Nov 2025 04:16:47 GMT",
+            "update_time": 1762892207872,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 1208,
+            "chunk_method": "naive",
+            "create_date": "Tue, 08 Jul 2025 13:26:57 GMT",
+            "create_time": 1751952417983,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 32, for the tests.",
+            "document_count": 46,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c32",
+            "language": "English",
+            "name": "Dataset 32",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 1440141,
+            "update_date": "Sun, 13 Jul 2025 00:14:37 GMT",
+            "update_time": 1752336877605,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 1662,
+            "chunk_method": "naive",
+            "create_date": "Mon, 07 Jul 2025 17:21:13 GMT",
+            "create_time": 1751880073910,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 33, for the tests.",
+            "document_count": 70,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c33",
+            "language": "English",
+            "name": "Dataset 33",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 660032,
+            "update_date": "Sun, 13 Jul 2025 00:14:49 GMT",
+            "update_time": 1752336889620,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 0,
+            "chunk_method": "naive",
+            "create_date": "Mon, 07 Jul 2025 17:19:56 GMT",
+            "create_time": 1751879996717,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 34, for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c34",
+            "language": "English",
+            "name": "Dataset 34",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 0,
+            "update_date": "Sun, 13 Jul 2025 00:15:02 GMT",
+            "update_time": 1752336902446,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 2371,
+            "chunk_method": "naive",
+            "create_date": "Mon, 07 Jul 2025 16:30:58 GMT",
+            "create_time": 1751877058524,
+            "created_by": "tenant_1",
+            "description": "Dataset 35 (draft), for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c35",
+            "language": "English",
+            "name": "Dataset 35",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 282793,
+            "update_date": "Mon, 22 Sep 2025 16:29:06 GMT",
+            "update_time": 1758529746277,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 2554,
+            "chunk_method": "naive",
+            "create_date": "Mon, 07 Jul 2025 16:30:32 GMT",
+            "create_time": 1751877032112,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 36, for the tests.",
+            "document_count": 4,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c36",
+            "language": "English",
+            "name": "Dataset 36",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 943920,
+            "update_date": "Mon, 03 Nov 2025 19:39:58 GMT",
+            "update_time": 1762169998365,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 371,
+            "chunk_method": "naive",
+            "create_date": "Mon, 07 Jul 2025 03:31:28 GMT",
+            "create_time": 1751830288500,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 37, for the tests.",
+            "document_count": 16,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c37",
+            "language": "English",
+            "name": "Dataset 37",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 70249,
+            "update_date": "Sun, 13 Jul 2025 00:16:14 GMT",
+            "update_time": 1752336974921,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 1426,
+            "chunk_method": "naive",
+            "create_date": "Mon, 07 Jul 2025 03:29:08 GMT",
+            "create_time": 1751830148915,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 38, for the tests.",
+            "document_count": 331,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c38",
+            "language": "English",
+            "name": "Dataset 38",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 512,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 461743,
+            "update_date": "Sun, 13 Jul 2025 00:16:35 GMT",
+            "update_time": 1752336995157,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 9708,
+            "chunk_method": "naive",
+            "create_date": "Sun, 06 Jul 2025 17:14:28 GMT",
+            "create_time": 1751793268495,
+            "created_by": "tenant_1",
+            "description": "Notes of dataset 39, for the tests.",
+            "document_count": 1,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c39",
+            "language": "English",
+            "name": "Dataset 39",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "chunk_token_num": 128,
+              "delimiter": "\n",
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "html4excel": false,
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 739534,
+            "update_date": "Sun, 13 Jul 2025 00:16:49 GMT",
+            "update_time": 1752337009215,
+            "vector_similarity_weight": 0.3
+          },
+          {
+            "avatar": "",
+            "chunk_count": 26237,
+            "chunk_method": "book",
+            "create_date": "Sat, 05 Jul 2025 23:54:34 GMT",
+            "create_time": 1751730874079,
+            "created_by": "tenant_1",
+            "description": "Dataset 40 (draft), for the tests.",
+            "document_count": 8,
+            "embedding_model": "text-embedding-3-large@OpenAI",
+            "id": "ds_c40",
+            "language": "English",
+            "name": "XR40",
+            "pagerank": 0,
+            "parser_config": {
+              "auto_keywords": 0,
+              "auto_questions": 0,
+              "graphrag": {
+                "use_graphrag": false
+              },
+              "layout_recognize": "DeepDOC",
+              "raptor": {
+                "use_raptor": false
+              }
+            },
+            "permission": "me",
+            "similarity_threshold": 0.2,
+            "status": "1",
+            "tenant_id": "tenant_1",
+            "token_num": 2086238,
+            "update_date": "Mon, 03 Nov 2025 04:26:34 GMT",
+            "update_time": 1762115194227,
+            "vector_similarity_weight": 0.3
+          }
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_c01/documents",
+      "body": {
+        "code": 0,
+        "data": {
+          "docs": [
+            {
+              "chunk_count": 179,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:56:03 GMT",
+              "create_time": 1764176163756,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c01",
+              "location": "2019_q1_captured_notes_01.pdf",
+              "meta_fields": {},
+              "name": "2019_q1_captured_notes_01.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:26 GMT",
+              "process_duration": 129.919,
+              "progress": -1.0,
+              "progress_msg": "\n02:40:26 Task has been received.\n02:40:28 Page(1~13): Start to parse.\n02:40:29 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 603330,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c01.png",
+              "token_count": 23956,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:42:49 GMT",
+              "update_time": 1764182569315
+            },
+            {
+              "chunk_count": 180,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:56:03 GMT",
+              "create_time": 1764176163023,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c02",
+              "location": "2019_q2_captured_notes_02.pdf",
+              "meta_fields": {},
+              "name": "2019_q2_captured_notes_02.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:26 GMT",
+              "process_duration": 249.957,
+              "progress": -1.0,
+              "progress_msg": "\n02:40:29 Task has been received.\n02:42:37 Page(1~13): Start to parse.\n02:42:37 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 648691,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c02.png",
+              "token_count": 22680,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:44:44 GMT",
+              "update_time": 1764182684585
+            },
+            {
+              "chunk_count": 190,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:56:02 GMT",
+              "create_time": 1764176162379,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c03",
+              "location": "2019_q3_captured_notes_03.pdf",
+              "meta_fields": {},
+              "name": "2019_q3_captured_notes_03.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:26 GMT",
+              "process_duration": 394.658,
+              "progress": -1.0,
+              "progress_msg": "\n02:42:20 Task has been received.\n02:44:33 Page(1~13): Start to parse.\n02:44:33 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 515133,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c03.png",
+              "token_count": 24755,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:47:05 GMT",
+              "update_time": 1764182825758
+            },
+            {
+              "chunk_count": 92,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:56:01 GMT",
+              "create_time": 1764176161666,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c04",
+              "location": "2019_q4_captured_notes_04.pdf",
+              "meta_fields": {},
+              "name": "2019_q4_captured_notes_04.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:26 GMT",
+              "process_duration": 488.631,
+              "progress": -1.0,
+              "progress_msg": "\n02:44:44 Task has been received.\n02:46:59 Page(1~13): Start to parse.\n02:46:59 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 702306,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c04.png",
+              "token_count": 11585,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:48:42 GMT",
+              "update_time": 1764182922583
+            },
+            {
+              "chunk_count": 206,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:56:01 GMT",
+              "create_time": 1764176161155,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c05",
+              "location": "2020_q1_captured_notes_05.pdf",
+              "meta_fields": {},
+              "name": "2020_q1_captured_notes_05.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:27 GMT",
+              "process_duration": 637.15,
+              "progress": -1.0,
+              "progress_msg": "\n02:46:06 Task has been received.\n02:48:31 Page(1~13): Start to parse.\n02:48:31 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 956949,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c05.png",
+              "token_count": 26333,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:51:11 GMT",
+              "update_time": 1764183071942
+            },
+            {
+              "chunk_count": 172,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:56:00 GMT",
+              "create_time": 1764176160286,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c06",
+              "location": "2020_q2_captured_notes_06.pdf",
+              "meta_fields": {},
+              "name": "2020_q2_captured_notes_06.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:27 GMT",
+              "process_duration": 767.289,
+              "progress": -1.0,
+              "progress_msg": "\n02:48:42 Task has been received.\n02:51:02 Page(1~13): Start to parse.\n02:51:02 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 1496904,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c06.png",
+              "token_count": 21946,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:53:14 GMT",
+              "update_time": 1764183194289
+            },
+            {
+              "chunk_count": 180,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:55:59 GMT",
+              "create_time": 1764176159432,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c07",
+              "location": "2020_q3_captured_notes_07.pdf",
+              "meta_fields": {},
+              "name": "2020_q3_captured_notes_07.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:27 GMT",
+              "process_duration": 884.512,
+              "progress": -1.0,
+              "progress_msg": "\n02:51:12 Task has been received.\n02:53:07 Page(1~13): Start to parse.\n02:53:07 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 667052,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c07.png",
+              "token_count": 22681,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:55:22 GMT",
+              "update_time": 1764183322131
+            },
+            {
+              "chunk_count": 159,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:55:59 GMT",
+              "create_time": 1764176159035,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c08",
+              "location": "2020_q4_captured_notes_08.pdf",
+              "meta_fields": {},
+              "name": "2020_q4_captured_notes_08.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:27 GMT",
+              "process_duration": 988.914,
+              "progress": -1.0,
+              "progress_msg": "\n02:53:07 Task has been received.\n02:55:07 Page(1~13): Start to parse.\n02:55:07 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 533200,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c08.png",
+              "token_count": 20811,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:57:02 GMT",
+              "update_time": 1764183422659
+            },
+            {
+              "chunk_count": 195,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:55:58 GMT",
+              "create_time": 1764176158620,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c09",
+              "location": "2021_q1_captured_notes_09.pdf",
+              "meta_fields": {},
+              "name": "2021_q1_captured_notes_09.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:28 GMT",
+              "process_duration": 1128.75,
+              "progress": -1.0,
+              "progress_msg": "\n02:54:43 Task has been received.\n02:56:56 Page(1~13): Start to parse.\n02:56:56 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 962838,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c09.png",
+              "token_count": 25165,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 02:59:18 GMT",
+              "update_time": 1764183558953
+            },
+            {
+              "chunk_count": 153,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:55:58 GMT",
+              "create_time": 1764176158003,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c10",
+              "location": "2021_q2_captured_notes_10.pdf",
+              "meta_fields": {},
+              "name": "2021_q2_captured_notes_10.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:28 GMT",
+              "process_duration": 1238.44,
+              "progress": -1.0,
+              "progress_msg": "\n02:57:02 Task has been received.\n02:59:12 Page(1~13): Start to parse.\n02:59:12 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 1340006,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c10.png",
+              "token_count": 19323,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 03:01:23 GMT",
+              "update_time": 1764183683954
+            },
+            {
+              "chunk_count": 157,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:55:57 GMT",
+              "create_time": 1764176157236,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c11",
+              "location": "2021_q3_captured_notes_11.pdf",
+              "meta_fields": {},
+              "name": "2021_q3_captured_notes_11.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:28 GMT",
+              "process_duration": 1359.87,
+              "progress": -1.0,
+              "progress_msg": "\n02:59:14 Task has been received.\n03:01:08 Page(1~13): Start to parse.\n03:01:08 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 767253,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c11.png",
+              "token_count": 19943,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 03:03:17 GMT",
+              "update_time": 1764183797806
+            },
+            {
+              "chunk_count": 208,
+              "chunk_method": "naive",
+              "create_date": "Thu, 27 Nov 2025 00:55:56 GMT",
+              "create_time": 1764176156697,
+              "created_by": "tenant_1",
+              "dataset_id": "ds_c01",
+              "id": "doc_c12",
+              "location": "2021_q4_captured_notes_12.pdf",
+              "meta_fields": {},
+              "name": "2021_q4_captured_notes_12.pdf",
+              "parser_config": {
+                "pages": [
+                  [
+                    1,
+                    1000000
+                  ]
+                ]
+              },
+              "process_begin_at": "Thu, 27 Nov 2025 02:40:28 GMT",
+              "process_duration": 1529.02,
+              "progress": -1.0,
+              "progress_msg": "\n03:00:42 Task has been received.\n03:03:05 Page(1~13): Start to parse.\n03:03:05 Page(1~13): Visual model detected. Attem",
+              "run": "FAIL",
+              "size": 1595040,
+              "source_type": "local",
+              "status": "1",
+              "suffix": "pdf",
+              "thumbnail": "thumbnail_doc_c12.png",
+              "token_count": 26500,
+              "type": "pdf",
+              "update_date": "Thu, 27 Nov 2025 03:05:57 GMT",
+              "update_time": 1764183957018
+            }
+          ],
+          "total": 12
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/datasets/ds_c01/documents/doc_c01/chunks",
+      "body": {
+        "code": 0,
+        "data": {
+          "chunks": [
+            {
+              "available": true,
+              "content": "FIRST QUARTER 2019 --Captured notes 01. Notes on the quarterly figures: revenue, costs and margins.",
+              "dataset_id": "ds_c01",
+              "docnm_kwd": "2019_q1_captured_notes_01.pdf",
+              "document_id": "doc_c01",
+              "id": "chk_c01_1",
+              "image_id": "img_chk_c01_1",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  36,
+                  361,
+                  34,
+                  46
+                ],
+                [
+                  1,
+                  33,
+                  358,
+                  50,
+                  66
+                ],
+                [
+                  1,
+                  35,
+                  360,
+                  174,
+                  184
+                ],
+                [
+                  1,
+                  35,
+                  360,
+                  185,
+                  196
+                ],
+                [
+                  1,
+                  177,
+                  502,
+                  396,
+                  411
+                ],
+                [
+                  1,
+                  176,
+                  501,
+                  411,
+                  428
+                ],
+                [
+                  1,
+                  177,
+                  502,
+                  428,
+                  443
+                ],
+                [
+                  1,
+                  178,
+                  503,
+                  462,
+                  476
+                ],
+                [
+                  1,
+                  178,
+                  503,
+                  477,
+                  489
+                ]
+              ],
+              "questions": []
+            },
+            {
+              "available": true,
+              "content": "SECOND QUARTER 2019 --Captured notes 02. Notes on the quarterly figures: revenue, costs and margins.",
+              "dataset_id": "ds_c01",
+              "docnm_kwd": "2019_q1_captured_notes_01.pdf",
+              "document_id": "doc_c01",
+              "id": "chk_c01_2",
+              "image_id": "img_chk_c01_2",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  177,
+                  579,
+                  509,
+                  523
+                ],
+                [
+                  1,
+                  176,
+                  578,
+                  598,
+                  617
+                ],
+                [
+                  1,
+                  177,
+                  579,
+                  614,
+                  631
+                ],
+                [
+                  1,
+                  177,
+                  579,
+                  631,
+                  645
+                ],
+                [
+                  1,
+                  175,
+                  577,
+                  650,
+                  666
+                ],
+                [
+                  1,
+                  177,
+                  579,
+                  667,
+                  681
+                ],
+                [
+                  1,
+                  175,
+                  577,
+                  680,
+                  698
+                ],
+                [
+                  1,
+                  174,
+                  577,
+                  694,
+                  713
+                ]
+              ],
+              "questions": []
+            },
+            {
+              "available": true,
+              "content": "THIRD QUARTER 2019 --Captured notes 03. Notes on the quarterly figures: revenue, costs and margins.",
+              "dataset_id": "ds_c01",
+              "docnm_kwd": "2019_q1_captured_notes_01.pdf",
+              "document_id": "doc_c01",
+              "id": "chk_c01_3",
+              "image_id": "img_chk_c01_3",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  178,
+                  580,
+                  736,
+                  747
+                ],
+                [
+                  2,
+                  177,
+                  578,
+                  35,
+                  49
+                ],
+                [
+                  2,
+                  176,
+                  578,
+                  47,
+                  64
+                ],
+                [
+                  2,
+                  177,
+                  578,
+                  65,
+                  79
+                ],
+                [
+                  2,
+                  178,
+                  579,
+                  81,
+                  93
+                ],
+                [
+                  2,
+                  177,
+                  578,
+                  95,
+                  109
+                ],
+                [
+                  2,
+                  178,
+                  579,
+                  111,
+                  123
+                ],
+                [
+                  2,
+                  175,
+                  577,
+                  123,
+                  140
+                ]
+              ],
+              "questions": []
+            }
+          ],
+          "doc": {
+            "chunk_count": 179,
+            "chunk_method": "naive",
+            "create_date": "Thu, 27 Nov 2025 00:56:03 GMT",
+            "create_time": 1764176163756,
+            "created_by": "tenant_1",
+            "dataset_id": "ds_c01",
+            "id": "doc_c01",
+            "location": "2019_q1_captured_notes_01.pdf",
+            "meta_fields": {},
+            "name": "2019_q1_captured_notes_01.pdf",
+            "parser_config": {
+              "pages": [
+                [
+                  1,
+                  1000000
+                ]
+              ]
+            },
+            "process_begin_at": "Thu, 27 Nov 2025 02:40:26 GMT",
+            "process_duration": 129.919,
+            "progress": -1.0,
+            "progress_msg": "\n02:40:26 Task has been received.\n02:40:28 Page(1~13): Start to parse.\n02:40:29 Page(1~13): Visual model detected. Attem",
+            "run": "FAIL",
+            "size": 603330,
+            "source_type": "local",
+            "status": "1",
+            "suffix": "pdf",
+            "thumbnail": "thumbnail_doc_c01.png",
+            "token_count": 23956,
+            "type": "pdf",
+            "update_date": "Thu, 27 Nov 2025 02:42:49 GMT",
+            "update_time": 1764182569315
+          },
+          "total": 179
+        }
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/retrieval",
+      "body": {
+        "code": 0,
+        "data": {
+          "chunks": [
+            {
+              "content": "FIRST QUARTER 2019 --Captured notes 01. Notes on the quarterly figures: revenue, costs and margins.",
+              "content_ltks": "first quarter 2019 captur notes 01 notes on the quarte figures revenue costs and margins",
+              "dataset_id": "ds_c01",
+              "doc_type_kwd": "",
+              "document_id": "doc_c01",
+              "document_keyword": "2019_q1_captured_notes_01.pdf",
+              "highlight": "<em>first</em> <em>quarter</em> <em>2019</em> <em>captur</em> <em>notes</em> <em>01</em> <em>notes</em> <em>on</em> <em>the</em> <em>quarte</em> <em>figures</em> <em>revenue</em> <em>costs</em> <em>and</em> <em>margins</em>",
+              "id": "chk_c01_1",
+              "image_id": "img_chk_c01_1",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  36,
+                  361,
+                  34,
+                  46
+                ],
+                [
+                  1,
+                  33,
+                  358,
+                  50,
+                  66
+                ],
+                [
+                  1,
+                  35,
+                  360,
+                  174,
+                  184
+                ],
+                [
+                  1,
+                  35,
+                  360,
+                  185,
+                  196
+                ],
+                [
+                  1,
+                  177,
+                  502,
+                  396,
+                  411
+                ],
+                [
+                  1,
+                  176,
+                  501,
+                  411,
+                  428
+                ],
+                [
+                  1,
+                  177,
+                  502,
+                  428,
+                  443
+                ],
+                [
+                  1,
+                  178,
+                  503,
+                  462,
+                  476
+                ],
+                [
+                  1,
+                  178,
+                  503,
+                  477,
+                  489
+                ]
+              ],
+              "similarity": 0.7126522815861854,
+              "term_similarity": 0.7395628756001671,
+              "vector_similarity": 0.6498608955535615
+            },
+            {
+              "content": "FOURTH QUARTER 2019 --Captured notes 04. Notes on the quarterly figures: revenue, costs and margins.",
+              "content_ltks": "fourth quarter 2019 captur notes 04 notes on the quarte figures revenue costs and margins",
+              "dataset_id": "ds_c01",
+              "doc_type_kwd": "",
+              "document_id": "doc_c08",
+              "document_keyword": "2020_q4_captured_notes_08.pdf",
+              "highlight": "<em>fourth</em> <em>quarter</em> <em>2019</em> <em>captur</em> <em>notes</em> <em>04</em> <em>notes</em> <em>on</em> <em>the</em> <em>quarte</em> <em>figures</em> <em>revenue</em> <em>costs</em> <em>and</em> <em>margins</em>",
+              "id": "chk_c08_1",
+              "image_id": "img_chk_c08_1",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  35,
+                  434,
+                  35,
+                  47
+                ],
+                [
+                  1,
+                  34,
+                  433,
+                  50,
+                  66
+                ],
+                [
+                  1,
+                  35,
+                  434,
+                  189,
+                  200
+                ],
+                [
+                  1,
+                  35,
+                  434,
+                  201,
+                  212
+                ],
+                [
+                  1,
+                  178,
+                  577,
+                  415,
+                  426
+                ],
+                [
+                  1,
+                  178,
+                  577,
+                  495,
+                  506
+                ],
+                [
+                  1,
+                  178,
+                  577,
+                  552,
+                  566
+                ]
+              ],
+              "similarity": 0.5490298378463863,
+              "term_similarity": 0.5029219321905297,
+              "vector_similarity": 0.656614951043385
+            },
+            {
+              "content": "FIRST QUARTER 2020 --Captured notes 05. Notes on the quarterly figures: revenue, costs and margins.",
+              "content_ltks": "first quarter 2020 captur notes 05 notes on the quarte figures revenue costs and margins",
+              "dataset_id": "ds_c01",
+              "doc_type_kwd": "",
+              "document_id": "doc_c11",
+              "document_keyword": "2021_q3_captured_notes_11.pdf",
+              "highlight": "<em>first</em> <em>quarter</em> <em>2020</em> <em>captur</em> <em>notes</em> <em>05</em> <em>notes</em> <em>on</em> <em>the</em> <em>quarte</em> <em>figures</em> <em>revenue</em> <em>costs</em> <em>and</em> <em>margins</em>",
+              "id": "chk_c11_1",
+              "image_id": "img_chk_c11_1",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  36,
+                  439,
+                  34,
+                  46
+                ],
+                [
+                  1,
+                  33,
+                  436,
+                  50,
+                  66
+                ],
+                [
+                  1,
+                  35,
+                  438,
+                  189,
+                  200
+                ],
+                [
+                  1,
+                  35,
+                  438,
+                  201,
+                  212
+                ],
+                [
+                  1,
+                  176,
+                  579,
+                  379,
+                  396
+                ],
+                [
+                  1,
+                  177,
+                  580,
+                  396,
+                  410
+                ],
+                [
+                  1,
+                  176,
+                  579,
+                  461,
+                  477
+                ],
+                [
+                  1,
+                  175,
+                  578,
+                  477,
+                  493
+                ]
+              ],
+              "similarity": 0.46011672726447417,
+              "term_similarity": 0.37348991496252854,
+              "vector_similarity": 0.6622459559690139
+            },
+            {
+              "content": "SECOND QUARTER 2020 --Captured notes 06. Notes on the quarterly figures: revenue, costs and margins.",
+              "content_ltks": "second quarter 2020 captur notes 06 notes on the quarte figures revenue costs and margins",
+              "dataset_id": "ds_c01",
+              "doc_type_kwd": "",
+              "document_id": "doc_c05",
+              "document_keyword": "2020_q1_captured_notes_05.pdf",
+              "highlight": "<em>second</em> <em>quarter</em> <em>2020</em> <em>captur</em> <em>notes</em> <em>06</em> <em>notes</em> <em>on</em> <em>the</em> <em>quarte</em> <em>figures</em> <em>revenue</em> <em>costs</em> <em>and</em> <em>margins</em>",
+              "id": "chk_c05_1",
+              "image_id": "img_chk_c05_1",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  36,
+                  381,
+                  35,
+                  47
+                ],
+                [
+                  1,
+                  35,
+                  380,
+                  50,
+                  66
+                ],
+                [
+                  1,
+                  35,
+                  380,
+                  189,
+                  200
+                ],
+                [
+                  1,
+                  35,
+                  380,
+                  201,
+                  212
+                ],
+                [
+                  1,
+                  176,
+                  521,
+                  349,
+                  366
+                ],
+                [
+                  1,
+                  177,
+                  522,
+                  367,
+                  383
+                ]
+              ],
+              "similarity": 0.4368873094378729,
+              "term_similarity": 0.3635432041692865,
+              "vector_similarity": 0.6080235550645746
+            },
+            {
+              "content": "THIRD QUARTER 2020 --Captured notes 07. Notes on the quarterly figures: revenue, costs and margins.",
+              "content_ltks": "third quarter 2020 captur notes 07 notes on the quarte figures revenue costs and margins",
+              "dataset_id": "ds_c01",
+              "doc_type_kwd": "",
+              "document_id": "doc_c03",
+              "document_keyword": "2019_q3_captured_notes_03.pdf",
+              "highlight": "<em>third</em> <em>quarter</em> <em>2020</em> <em>captur</em> <em>notes</em> <em>07</em> <em>notes</em> <em>on</em> <em>the</em> <em>quarte</em> <em>figures</em> <em>revenue</em> <em>costs</em> <em>and</em> <em>margins</em>",
+              "id": "chk_c03_1",
+              "image_id": "img_chk_c03_1",
+              "important_keywords": [],
+              "positions": [
+                [
+                  1,
+                  36,
+                  355,
+                  35,
+                  47
+                ],
+                [
+                  1,
+                  34,
+                  352,
+                  50,
+                  66
+                ],
+                [
+                  1,
+                  35,
+                  353,
+                  189,
+                  200
+                ],
+                [
+                  1,
+                  35,
+                  353,
+                  199,
+                  211
+                ],
+                [
+                  1,
+                  178,
+                  496,
+                  397,
+                  411
+                ],
+                [
+                  1,
+                  177,
+                  495,
+                  413,
+                  428
+                ],
+                [
+                  1,
+                  175,
+                  493,
+                  428,
+                  444
+                ],
+                [
+                  1,
+                  178,
+                  496,
+                  445,
+                  459
+                ],
+                [
+                  1,
+                  177,
+                  495,
+                  477,
+                  491
+                ]
+              ],
+              "similarity": 0.39325412205620697,
+              "term_similarity": 0.30055894571833763,
+              "vector_similarity": 0.6095428668445688
+            }
+          ],
+          "doc_aggs": [
+            {
+              "count": 1,
+              "doc_id": "doc_c01",
+              "doc_name": "2019_q1_captured_notes_01.pdf"
+            },
+            {
+              "count": 1,
+              "doc_id": "doc_c08",
+              "doc_name": "2020_q4_captured_notes_08.pdf"
+            },
+            {
+              "count": 1,
+              "doc_id": "doc_c11",
+              "doc_name": "2021_q3_captured_notes_11.pdf"
+            },
+            {
+              "count": 1,
+              "doc_id": "doc_c05",
+              "doc_name": "2020_q1_captured_notes_05.pdf"
+            },
+            {
+              "count": 1,
+              "doc_id": "doc_c03",
+              "doc_name": "2019_q3_captured_notes_03.pdf"
+            }
+          ],
+          "total": 63
+        }
+      }
+    }
+  ]
+}

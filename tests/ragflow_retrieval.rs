@@ -43,6 +43,8 @@ const RESPONSES: &str = include_str!("fixtures/ragflow/documented_v1x.json");
 const FAILED_RERANK: &str = include_str!("fixtures/ragflow/retrieval_rerank_failed.json");
 /// The failure bodies that the HTTP API reference of RAGFlow documents, sent with HTTP 200.
 const ERRORS: &str = include_str!("fixtures/ragflow/documented_v1x_errors.json");
+/// The answers of the owner's instance of 2026-12-15, with text and names replaced.
+const CAPTURED: &str = include_str!("fixtures/ragflow/captured_2026-12-15.json");
 
 /// A client of the fake.
 fn client(base_url: &str) -> RagflowClient {
@@ -279,9 +281,9 @@ async fn fails_the_call_when_the_answer_reports_a_code() {
 async fn reports_the_captured_rerank_failure_as_a_failed_call() {
     // Criterion 6.9, approved change 8.10. The answer is the response set
     // `retrieval_rerank_failed.json`: that of a reranked retrieval whose rerank model has a
-    // base URL without a protocol. The port never asks for reranking (criterion 8.24) and
-    // sends no `rerank_id`; the hint that criterion 6.13 had is withdrawn with reranking,
-    // so the text is the message of RAGFlow alone.
+    // base URL without a protocol, captured from the owner's instance. The port never asks
+    // for reranking (criterion 8.24) and sends no `rerank_id`; the hint that criterion 6.13
+    // had is withdrawn with reranking, so the text is the message of RAGFlow alone.
     let fake = fake_with_responses(FAILED_RERANK);
     let error = client(&fake.base_url())
         .retrieval_query(&a_request())
@@ -290,7 +292,7 @@ async fn reports_the_captured_rerank_failure_as_a_failed_call() {
     assert_eq!(
         error,
         ToolError::Api(
-            "RAGFlow returned code 100: UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"
+            "RAGFlow returned code 100: UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")"
                 .to_owned()
         )
     );
@@ -721,6 +723,18 @@ fn fake_with_responses(responses: &str) -> FakeRagflow {
     fake
 }
 
+/// The response set that a recorded case names in `ragflow.responses`.
+fn responses_of(case: &Value) -> &'static str {
+    match case["ragflow"]["responses"]
+        .as_str()
+        .expect("a case names its response set")
+    {
+        "documented_v1x.json" => RESPONSES,
+        "captured_2026-12-15.json" => CAPTURED,
+        other => panic!("{other}: no response set of this name is replayed"),
+    }
+}
+
 #[tokio::test]
 async fn answers_what_v0_2_1_answered() {
     let cases: Vec<Value> = serde_json::from_str(RECORDED).expect("the recorded calls are JSON");
@@ -736,7 +750,7 @@ async fn answers_what_v0_2_1_answered() {
             continue;
         }
 
-        let fake = fake_with_responses(RESPONSES);
+        let fake = fake_with_responses(responses_of(case));
         let client = client(&fake.base_url());
 
         let result = client
@@ -796,6 +810,7 @@ async fn answers_what_v0_2_1_answered() {
             "document-filter-with-an-empty-name",
             "document-filter-with-a-blank-name",
             "rerank-without-a-model",
+            "captured-shape",
         ],
         "every recorded call without an approved difference"
     );

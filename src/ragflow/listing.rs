@@ -391,9 +391,9 @@ mod tests {
             Some("RAGFlow returned code 102: `dataset_ids` is required.")
         );
         assert_eq!(
-            reported_code(&json!({"code": 100, "message": "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"}))
+            reported_code(&json!({"code": 100, "message": "UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")"}))
                 .as_deref(),
-            Some("RAGFlow returned code 100: UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')")
+            Some("RAGFlow returned code 100: UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")")
         );
         assert_eq!(
             reported_code(&json!({"code": "102", "message": {"detail": "none"}})).as_deref(),

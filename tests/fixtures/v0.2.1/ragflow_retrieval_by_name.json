@@ -243,7 +243,8 @@
           "path": "/api/v1/retrieval",
           "body": {
             "code": 100,
-            "message": "UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')"
+            "data": null,
+            "message": "UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")"
           }
         }
       ]
@@ -270,7 +271,7 @@
         }
       }
     ],
-    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 100,\n    \"message\": \"UnsupportedProtocol('Request URL is missing an 'http://' or 'https://' protocol.')\"\n  }\n}",
+    "text": "{\n  \"datasets_found\": [\n    {\n      \"name\": \"Finance 2024\",\n      \"id\": \"ds_finance\"\n    }\n  ],\n  \"retrieval_result\": {\n    \"code\": 100,\n    \"data\": null,\n    \"message\": \"UnsupportedProtocol(\\\"Request URL is missing an 'http://' or 'https://' protocol.\\\")\"\n  }\n}",
     "difference": {
       "criterion": "8.24",
       "request": "the port sends no rerank_id: reranking is left out of this release",
