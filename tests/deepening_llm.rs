@@ -10,7 +10,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use fake_provider::FakeProvider;
+use fake_provider::common::Reply;
+use fake_provider::{FakeProvider, Step};
 use ragflow_claude_mcp::config::{ProviderConfig, SecretString, SettingsSource};
 use ragflow_claude_mcp::deepening::Prompt;
 use ragflow_claude_mcp::deepening::llm::{LlmProvider, ProviderConfigurationError, ProviderSlot};
@@ -338,6 +339,11 @@ async fn fails_the_call_when_the_provider_answers_with_an_error_or_closes() {
         "{text}"
     );
     assert!(!text.contains(OPENAI_KEY), "the key is not in the message");
+    assert_eq!(
+        fake.requests().len(),
+        1,
+        "a call that answers 401 is not repeated (criterion 8.29)"
+    );
 
     let fake = FakeProvider::start();
     fake.fail_with(500, "upstream is down");
@@ -359,8 +365,8 @@ async fn fails_the_call_when_the_provider_answers_with_an_error_or_closes() {
     );
     assert_eq!(
         fake.requests().len(),
-        1,
-        "one request per call: a call that answers with an error is not repeated"
+        4,
+        "a call that answers 5xx is sent once and repeated three times (criterion 8.29)"
     );
 
     let fake = FakeProvider::start();
@@ -384,7 +390,139 @@ async fn fails_the_call_when_the_provider_answers_with_an_error_or_closes() {
     assert_eq!(
         fake.requests().len(),
         1,
-        "one request per call: a call whose connection closes is not repeated"
+        "a call whose connection closes before the answer is not repeated (criterion 8.29)"
+    );
+}
+
+#[tokio::test]
+async fn repeats_a_call_that_answers_429_up_to_three_times() {
+    let fake = FakeProvider::start();
+    fake.fail_with(
+        429,
+        r#"{"error": {"message": "slow down", "type": "rate_limit_error"}}"#,
+    );
+    let provider = LlmProvider::with_endpoint(
+        &settings("openai", "openai/gpt-4o-mini", None, None),
+        &fake.base_url(),
+    )
+    .expect("configured");
+
+    let error = provider
+        .complete_json(&prompt(), Deadline::now() + LATER)
+        .await
+        .expect_err("429");
+
+    let ProviderError::Call(text) = error else {
+        panic!("a failed call, not {error:?}")
+    };
+    assert!(text.contains("429") && text.contains("slow down"), "{text}");
+    let requests = fake.requests();
+    assert_eq!(
+        requests.len(),
+        4,
+        "a call that answers 429 is sent once and repeated three times (criterion 8.29)"
+    );
+    assert!(
+        requests.iter().all(|request| *request == requests[0]),
+        "every repeat is the request of the call, unchanged"
+    );
+
+    let fake = FakeProvider::start();
+    fake.fail_with(
+        429,
+        r#"{"error": {"message": "Quota exceeded", "type": "insufficient_quota"}}"#,
+    );
+    let provider = LlmProvider::with_endpoint(
+        &settings("openai", "openai/gpt-4o-mini", None, None),
+        &fake.base_url(),
+    )
+    .expect("configured");
+    let error = provider
+        .complete_json(&prompt(), Deadline::now() + LATER)
+        .await
+        .expect_err("429");
+
+    assert!(
+        matches!(error, ProviderError::Call(_)),
+        "a failed call, not {error:?}"
+    );
+    assert_eq!(
+        fake.requests().len(),
+        1,
+        "a 429 that reports a used-up quota is not repeated (criterion 8.29)"
+    );
+
+    let fake = FakeProvider::start();
+    fake.fail_with(429, "slow down");
+    let provider = LlmProvider::with_endpoint(
+        &settings("openai", "openai/gpt-4o-mini", None, None),
+        &fake.base_url(),
+    )
+    .expect("configured");
+    let error = provider
+        .complete_json(&prompt(), Deadline::now() + LATER)
+        .await
+        .expect_err("429");
+
+    assert!(
+        matches!(error, ProviderError::Call(_)),
+        "a failed call, not {error:?}"
+    );
+    assert_eq!(
+        fake.requests().len(),
+        1,
+        "a 429 whose body is not an error object of the OpenAI API is not repeated"
+    );
+}
+
+#[tokio::test]
+async fn uses_the_answer_of_a_repeat() {
+    let fake = FakeProvider::start();
+    fake.script(vec![
+        Step::Failure(Reply::text(500, "upstream is down")),
+        Step::Failure(Reply::text(500, "upstream is down")),
+        Step::Content(r#"{"refinement_needed": false}"#.to_owned()),
+    ]);
+    let provider = LlmProvider::with_endpoint(
+        &settings("openai", "openai/gpt-4o-mini", None, None),
+        &fake.base_url(),
+    )
+    .expect("configured");
+
+    let answer = provider
+        .complete_json(&prompt(), Deadline::now() + LATER)
+        .await
+        .expect("the answer of the third request");
+
+    assert_eq!(answer, json!({"refinement_needed": false}));
+    assert_eq!(
+        fake.requests().len(),
+        3,
+        "two requests fail and the third is answered: nothing is sent after an answer"
+    );
+}
+
+#[tokio::test]
+async fn ends_the_repeats_at_the_deadline() {
+    let fake = FakeProvider::start();
+    fake.fail_with(500, "upstream is down");
+    let provider = LlmProvider::with_endpoint(
+        &settings("openai", "openai/gpt-4o-mini", None, None),
+        &fake.base_url(),
+    )
+    .expect("configured");
+
+    // A repeat waits 100 milliseconds at least, so this deadline passes before the first.
+    let error = provider
+        .complete_json(&prompt(), Deadline::now() + Duration::from_millis(50))
+        .await
+        .expect_err("the deadline ends the call");
+
+    assert_eq!(error, ProviderError::Deadline, "not a failed call");
+    assert!(
+        fake.requests().len() <= 1,
+        "no repeat is sent once the deadline has passed: {} requests",
+        fake.requests().len()
     );
 }
 

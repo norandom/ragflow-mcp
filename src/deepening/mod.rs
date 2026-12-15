@@ -77,6 +77,7 @@ impl fmt::Display for ProviderError {
 /// generic parameter and not as a trait object.
 pub trait Provider {
     /// Sends `prompt` as one chat-completion request and returns the answer as a JSON object.
+    /// A request that is repeated because it failed is still one call.
     ///
     /// The call ends at `deadline` at the latest: a call still running then is cancelled, and
     /// a call whose deadline has passed sends nothing (criterion 7.15). The deadline comes

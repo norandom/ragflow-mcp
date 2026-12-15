@@ -380,10 +380,12 @@ fn combine_searches(responses: &[Value], page_size: u64) -> Value
 
 - `llm.rs`: `ProviderConfig` from Table 7 of the requirements: endpoint, key, extra headers, the
   model name rule of criterion 7.13, `PROVIDER` compared ignoring case. The calls go through
-  `async-openai` on the shared HTTP client: one request per call with the field list and a JSON
-  schema as the system prompt, `ResponseFormat::JsonSchema` set to that schema, and the inputs as
-  the user message. If a provider rejects the format, the call is repeated once with the JSON
-  instructions in the prompt only. The configuration is read when deepening first needs it, kept
+  `async-openai` on the shared HTTP client: one chat-completion request per call, with the field
+  list and a JSON schema as the system prompt, `ResponseFormat::JsonSchema` set to that schema,
+  and the inputs as the user message. The library repeats a call that answers 429 or 5xx, or
+  whose connection cannot be made, up to three times (criterion 8.29). If a provider rejects the
+  format, the call is repeated once with the JSON instructions in the prompt only. The
+  configuration is read when deepening first needs it, kept
   after a success and read again after a failure (criterion 7.18). `Provider` is the seam: the
   production type talks to the provider's endpoint, and the tests run that same type against the
   fake provider on localhost, so that headers, model name and parsing are exercised. The crate is
@@ -547,9 +549,9 @@ The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
 without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
 found, decision 25 the same day, in a menu on the two differences that task 2.6 had found,
-and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27
-to 30 the same day, in a menu on the differences that tasks 3.1 and 3.2 had found. The last
-column keeps the alternative each decision had, for the record.
+and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27 to 31
+the same day, in a menu on the differences that tasks 3.1 to 3.3 had found. The last column
+keeps the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
 |---|---|---|---|
@@ -583,6 +585,7 @@ column keeps the alternative each decision had, for the record.
 | 28 | Proxy settings of the process for the provider client (task 3.1) | Ignored, as for the client of RAGFlow (criterion 8.26) | Honour them for the provider client only; or for both clients, which changes criterion 3.14 |
 | 29 | The text of a failed provider call in the log (task 3.1) | The text of the error of `async-openai` (criterion 8.27) | Rewrite it into the wording that v0.2.1 logs |
 | 30 | A chunk that is not an object, or whose content is not text (task 3.2) | No content: the pass goes on with the other chunks (criterion 8.28) | Raise, as v0.2.1 does, so that the deepening fails and a second standard retrieval answers |
+| 31 | A provider call that fails (task 3.3) | The library repeats it: up to three times for 429, 5xx and a connection that cannot be made, under the deadline of the call; a repeated call counts as one call (criterion 8.29) | One request per call, as built; two repeats with a retry policy of our own, the owner's first choice on a wrong figure for v0.2.1; or as many as v0.2.1 sends: seven or four, a wrong key included |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
@@ -603,6 +606,14 @@ scheme. The owner reported that reranking needs a model configuration in RAGFlow
 there, and leaves reranking out entirely until that configuration works, rather than correct it
 now or add direct reranking. Criterion 10.10 no longer gates the release; it returns as it was
 when reranking is taken up again.
+
+Decision 31 corrects a figure. The note of task 3.3 says that v0.2.1 repeats a failed provider
+call twice, which is what LiteLLM does by default. DSPy 3.3.0 hands LiteLLM `num_retries=3`,
+so a count against a local server shows seven requests for a call that answers 429 or 5xx, or
+whose connection closes, with a model string that does not start with `openrouter/`, and four
+requests for every failure, a wrong key included, with one that does (`research.md`, section 8).
+The owner first chose two repeats on the wrong figure, then the repeat of the library: three,
+for the failures that can pass, under the deadline of the call.
 
 Decisions 16 and 17 rest on two facts about the runners. GitHub's standard Intel macOS image is
 retired; decision 16 was taken on 2026-12-08 under the assumption that no hosted Intel macOS

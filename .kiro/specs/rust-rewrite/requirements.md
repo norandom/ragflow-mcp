@@ -442,7 +442,8 @@ so that the port does not change behavior by accident.
    response RAGFlow documents, and its levels differ only in the number of passes. From this
    release on, `deepening_level` of 1 to 3 sends the query and result excerpts to the configured
    provider and adds provider cost and latency: at most two provider calls and two searches at
-   level 1, four and three at level 2, six and four at level 3, within 60 seconds.
+   level 1, four and three at level 2, six and four at level 3, within 60 seconds. A provider
+   call that the library repeats because it failed counts as one call (criterion 8.29).
 2. The server shall send a `similarity_threshold` of 0 as 0. v0.2.1 sends 0.2.
 3. The server shall not make the third provider call of a deepening ("merge"). v0.2.1 runs it and
    discards its answer. The combined result of level 3 needs no provider call.
@@ -538,6 +539,17 @@ so that the port does not change behavior by accident.
     as a chunk without content: the pass goes on with the other chunks. v0.2.1 raises on it
     before the provider is called, which ends the deepening, and answers a standard
     retrieval, a second call to RAGFlow, without deepening metadata.
+29. The server shall let `async-openai` repeat a provider call that answers 429 or 5xx, or
+    whose connection cannot be made, up to three times, with a wait before each repeat that
+    grows from 100 milliseconds or that the `Retry-After` header of the answer names. A 429
+    whose error object has the type `insufficient_quota`, a 429 whose body is not an error
+    object, a connection that closes before the answer, and every other answer shall go out
+    once. The deadline of the call covers the repeats, and a repeated call counts as one
+    provider call (criterion 8.1). v0.2.1 repeats more: a call that answers 429 or 5xx, or
+    whose connection closes, goes out seven times (6 to 9 seconds) when `DSPY_MODEL` does not
+    start with `openrouter/`, and every failure, a wrong key and a bad request included, goes
+    out four times (about 3 seconds) when it does. The owner took the decision on 2026-12-15
+    (design decision 31), after a count of the requests of v0.2.1.
 
 ### Requirement 9: Process, logging and shutdown
 

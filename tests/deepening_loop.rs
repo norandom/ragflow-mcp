@@ -2,7 +2,8 @@
 //! their pass limits (criterion 7.3), the early stop, the failures that end the loop
 //! (criterion 7.9), the same options and document filter for every retrieval (criterion
 //! 7.10), the report under `metadata.deepening` (criteria 7.11 and 7.12), the fallbacks of
-//! criteria 7.1, 7.2 and 7.14, and the time budget (criterion 7.15).
+//! criteria 7.1, 7.2 and 7.14, the time budget (criterion 7.15) and the repeats of a
+//! failed provider call (criterion 8.29).
 
 #[path = "fake_provider.rs"]
 mod fake_provider;
@@ -262,22 +263,36 @@ type Failure = fn(&FakeProvider);
 
 #[tokio::test]
 async fn a_result_comes_back_when_the_loop_cannot_run_scenario_12() {
-    let cases: [(&str, Failure); 5] = [
-        ("an error status", |fake| fake.fail_with(500, "overloaded")),
-        ("a closed connection", |fake| fake.close_connection()),
-        ("an array", |fake| fake.set_answers(&[r#"[]"#])),
-        ("an object without a field", |fake| {
-            fake.set_answers(&[
-                r#"{"missing_aspects": [], "ambiguous_terms": [], "result_quality": "good"}"#,
-            ])
-        }),
-        ("a field of another type", |fake| {
-            fake.set_answers(&[
+    // The third element is how many requests the call takes: a call that answers 5xx is
+    // repeated three times (criterion 8.29), the other failures end it after one request.
+    let cases: [(&str, Failure, usize); 5] = [
+        (
+            "an error status",
+            |fake| fake.fail_with(500, "overloaded"),
+            4,
+        ),
+        ("a closed connection", |fake| fake.close_connection(), 1),
+        ("an array", |fake| fake.set_answers(&[r#"[]"#]), 1),
+        (
+            "an object without a field",
+            |fake| {
+                fake.set_answers(&[
+                    r#"{"missing_aspects": [], "ambiguous_terms": [], "result_quality": "good"}"#,
+                ])
+            },
+            1,
+        ),
+        (
+            "a field of another type",
+            |fake| {
+                fake.set_answers(&[
                     r#"{"missing_aspects": "the year", "ambiguous_terms": [], "result_quality": "good", "refinement_needed": true}"#,
                 ])
-        }),
+            },
+            1,
+        ),
     ];
-    for (what, make_fail) in cases {
+    for (what, make_fail, requests) in cases {
         let rig = Rig::start();
         rig.answer_retrievals(&["first"]);
         make_fail(&rig.provider);
@@ -291,7 +306,11 @@ async fn a_result_comes_back_when_the_loop_cannot_run_scenario_12() {
             with_report(answer("first"), &report(QUERY, &[QUERY], 2, &[])),
             "{what}: the result of the first search, with the log so far"
         );
-        assert_eq!(rig.schemas(), ["analysis"], "{what}: the loop ends");
+        assert_eq!(
+            rig.schemas(),
+            vec!["analysis"; requests],
+            "{what}: the loop ends"
+        );
         assert_eq!(rig.questions(), [QUERY], "{what}: no re-search");
     }
 }
@@ -317,12 +336,64 @@ async fn a_failing_call_in_a_pass_ends_the_loop_with_the_entries_so_far() {
         ),
         "the analysis is in the log, the refinement that failed is not, and nothing was searched again"
     );
-    assert_eq!(rig.schemas(), ["analysis", "refinement"]);
+    // The refinement answers 500, so the library repeats it three times (criterion 8.29),
+    // and the loop ends after the call has failed, as it does after one request.
+    assert_eq!(
+        rig.schemas(),
+        [
+            "analysis",
+            "refinement",
+            "refinement",
+            "refinement",
+            "refinement"
+        ]
+    );
     assert_eq!(
         rig.questions(),
         [QUERY],
         "no re-search without a refined query"
     );
+}
+
+#[tokio::test]
+async fn a_call_the_library_repeats_counts_as_one_call() {
+    let rig = Rig::start();
+    rig.answer_retrievals(&["first", "second"]);
+    rig.provider.script(vec![
+        Step::Failure(ProviderReply::text(
+            429,
+            r#"{"error": {"message": "slow down", "type": "rate_limit_error"}}"#,
+        )),
+        Step::Failure(ProviderReply::text(
+            429,
+            r#"{"error": {"message": "slow down", "type": "rate_limit_error"}}"#,
+        )),
+        content(REFINE),
+        content(&refinement_answer(REFINED)),
+    ]);
+
+    let result = retrieval_with_deepening(&rig.client, &rig.slot, &a_request(), 1)
+        .await
+        .expect("deepened");
+
+    assert_eq!(
+        result,
+        with_report(
+            answer("second"),
+            &report(
+                REFINED,
+                &[QUERY, REFINED],
+                1,
+                &[analysis(1, true), refinement(1, REFINED)]
+            )
+        ),
+        "the report counts two calls, although the analysis was sent three times"
+    );
+    assert_eq!(
+        rig.schemas(),
+        ["analysis", "analysis", "analysis", "refinement"]
+    );
+    assert_eq!(rig.questions(), [QUERY, REFINED], "one re-search");
 }
 
 #[tokio::test]

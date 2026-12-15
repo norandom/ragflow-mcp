@@ -421,3 +421,11 @@ Decided on 2026-12-08; the outcomes are in `design.md`, section Decisions.
   module that is not switched on; 234 recorded cases match. The owner keeps it out of the
   repository (decision of 2026-12-08).
 - The decisions of section 7 were taken on 2026-12-08; the outcomes are in `design.md`, Decisions.
+- Measured on 2026-12-15 with v0.2.1, whose analysis call
+  `dspy.ChainOfThought(AnalyzeSearchResults)` ran against a local server that answers one
+  failure (`uv run --locked`; litellm 1.96.2, dspy 3.3.0): DSPy hands LiteLLM
+  `num_retries=3`. A call that answers 429 or 5xx, or whose connection closes, goes out seven
+  times, 6 to 9 seconds, when `DSPY_MODEL` does not start with `openrouter/`, and every
+  failure, 401 and 400 included, goes out four times, about 3 seconds, when it does. LiteLLM
+  alone repeats twice for its OpenAI handler and not at all for its OpenRouter handler; the
+  note of task 3.3 took that for the whole (design decision 31).

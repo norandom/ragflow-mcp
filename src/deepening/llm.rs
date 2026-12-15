@@ -2,7 +2,9 @@
 //!
 //! [`LlmProvider`] sends one chat-completion request per call through `async-openai` (design
 //! decision 11), with the JSON schema of the question as the response format, and returns the
-//! answer as a JSON object. [`LlmProvider::new`] applies Table 7 of the requirements and the
+//! answer as a JSON object. The client of the library repeats a call that answers 429 or 5xx,
+//! or whose connection cannot be made, up to three times (criterion 8.29); the deadline of
+//! the call ends the repeats too. [`LlmProvider::new`] applies Table 7 of the requirements and the
 //! model name rule of criterion 7.13. [`ProviderSlot`] reads the settings when a deepening
 //! first needs the provider, keeps them after a valid configuration and reads them again
 //! after an invalid one (criterion 7.18).
@@ -18,7 +20,6 @@ use std::time::Duration;
 use async_openai::Client;
 use async_openai::config::OpenAIConfig;
 use async_openai::error::OpenAIError;
-use async_openai::middleware::ReqwestService;
 use async_openai::types::chat::{
     ChatCompletionRequestMessage, ChatCompletionRequestSystemMessage,
     ChatCompletionRequestSystemMessageContent, ChatCompletionRequestUserMessage,
@@ -235,10 +236,12 @@ impl LlmProvider {
                 ))
             })?;
         Ok(Self {
-            // One request per call. The client the library builds for a `reqwest::Client`
-            // repeats a call that answers 429 or 5xx, or whose connection fails, up to three
-            // times; the plain transport is given instead, so that a call is one request.
-            http: Client::with_config(openai).with_http_service(ReqwestService::new(http)),
+            // The client the library builds repeats a call that answers 429 or 5xx, or whose
+            // connection cannot be made, up to three times, with a wait before each repeat
+            // that grows from 100 milliseconds or that `Retry-After` names (criterion 8.29).
+            // The deadline of `complete_json` covers the repeats: one that waits or runs
+            // when it passes is cancelled with the call.
+            http: Client::build(http, openai),
             model,
         })
     }
