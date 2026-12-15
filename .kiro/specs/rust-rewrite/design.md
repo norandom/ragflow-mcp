@@ -547,7 +547,8 @@ The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
 without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
 found, decision 25 the same day, in a menu on the two differences that task 2.6 had found,
-and decision 26 on 2026-12-15, in a menu after the live run of task 1.6. The last column keeps
+and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decision 27
+the same day, in a menu on the difference that task 3.1 had found. The last column keeps
 the alternative each decision had, for the record.
 
 | # | Decision | Decided | Alternative considered |
@@ -578,6 +579,7 @@ the alternative each decision had, for the record.
 | 24 | Two matches of equal score with arrays as `update_time` | `error` with no match, as criterion 5.10 says (criterion 8.21) | Order two arrays as Python does, as v0.2.1 does; or leave the difference open |
 | 25 | The two differences that task 2.6 found in v0.2.1: a best match whose `id` is missing or not text, and an answer whose `metadata` is not an object | Fail the call before a request with a clear text (criterion 8.22); keep the port's text (criterion 8.23) | Send the request with the ID as the listing reported it, as the port did, or fail with the text of a Python type error, as v0.2.1 does; and for `metadata`, the text of v0.2.1, `Retrieval query failed: {Python type error}` |
 | 26 | Reranking, after the live run of task 1.6 showed that the rerank model configuration of RAGFlow does not work on the owner's instance | Leave it out of this release entirely (criterion 8.24): no `use_rerank` in either retrieval tool, no `RAGFLOW_DEFAULT_RERANK`, no `rerank_id`; taken up again when that configuration works. Criteria 6.10 to 6.14 and 8.11 and 8.12 are withdrawn, and criterion 10.10 is changed with them | Keep `use_rerank` in the tool schemas and refuse it before a request; keep the code of task 2.7 and drop only the release gate; or leave reranking out for good |
+| 27 | A provider key, site URL or site name with a character that cannot go into a request header (task 3.1) | An invalid provider configuration with a message that names the setting, then a standard retrieval (criterion 8.25) | Build the client and let each provider call fail with the error of the library, as v0.2.1 does; or fail the whole call with `Configuration Error: ...` |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five

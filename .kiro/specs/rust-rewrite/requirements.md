@@ -521,6 +521,13 @@ so that the port does not change behavior by accident.
     that reranking needs in RAGFlow does not work on the owner's instance; the note of task 1.6
     holds the cause. Reranking is taken up again when that configuration works. Until then,
     criteria 6.10 to 6.14, 8.11 and 8.12 are withdrawn, and criterion 10.10 is changed with them.
+25. A provider key, `OPENROUTER_SITE_URL` or `OPENROUTER_SITE_NAME` with a character that
+    cannot go into a request header, a line break for example, shall make the provider
+    configuration invalid: the server shall log
+    `{setting} has a character that cannot be sent in a request header` at ERROR, with the
+    line that says the call falls back, and shall answer with a standard retrieval, as
+    criterion 7.14 says. v0.2.1 has no such check: it puts the key into the environment and
+    lets the library of the provider fail each request with its own error.
 
 ### Requirement 9: Process, logging and shutdown
 
