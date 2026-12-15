@@ -550,6 +550,10 @@ so that the port does not change behavior by accident.
     start with `openrouter/`, and every failure, a wrong key and a bad request included, goes
     out four times (about 3 seconds) when it does. The owner took the decision on 2026-12-15
     (design decision 31), after a count of the requests of v0.2.1.
+30. When the answer of the last search of a deepening holds a `metadata` that is not an
+    object, the server shall fail the call with `API Error: Retrieval query failed: metadata
+    of the answer is not an object`. v0.2.1 raises on it after the loop ran and answers a
+    standard retrieval, a second call to RAGFlow, without deepening metadata.
 
 ### Requirement 9: Process, logging and shutdown
 
