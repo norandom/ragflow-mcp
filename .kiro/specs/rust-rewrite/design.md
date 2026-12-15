@@ -384,8 +384,9 @@ fn combine_searches(responses: &[Value], page_size: u64) -> Value
   list and a JSON schema as the system prompt, `ResponseFormat::JsonSchema` set to that schema,
   and the inputs as the user message. The library repeats a call that answers 429 or 5xx, or
   whose connection cannot be made, up to three times (criterion 8.29). If a provider rejects the
-  format, the call is repeated once with the JSON instructions in the prompt only. The
-  configuration is read when deepening first needs it, kept
+  format, the call is repeated once with the JSON instructions in the prompt only; that fallback
+  is built only if the live check of the release fails (decision 34). The configuration is read
+  when deepening first needs it, kept
   after a success and read again after a failure (criterion 7.18). `Provider` is the seam: the
   production type talks to the provider's endpoint, and the tests run that same type against the
   fake provider on localhost, so that headers, model name and parsing are exercised. The crate is
@@ -549,9 +550,10 @@ The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
 without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
 found, decision 25 the same day, in a menu on the two differences that task 2.6 had found,
-and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27 to 33
-the same day, in a menu on the differences that tasks 3.1 to 3.3 had found. The last column
-keeps the alternative each decision had, for the record.
+and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27 to 34
+the same day, in a menu on the seven differences that tasks 3.1 to 3.3 had found and on the
+live check of the response format. The last column keeps the alternative each decision had,
+for the record.
 
 | # | Decision | Decided | Alternative considered |
 |---|---|---|---|
@@ -588,6 +590,7 @@ keeps the alternative each decision had, for the record.
 | 31 | A provider call that fails (task 3.3) | The library repeats it: up to three times for 429, 5xx and a connection that cannot be made, under the deadline of the call; a repeated call counts as one call (criterion 8.29) | One request per call, as built; two repeats with a retry policy of our own, the owner's first choice on a wrong figure for v0.2.1; or as many as v0.2.1 sends: seven or four, a wrong key included |
 | 32 | An answer of the last search whose `metadata` is not an object (task 3.3) | Fail the call, as built (criterion 8.30) | A second standard retrieval without a report, as v0.2.1 answers; or replace the `metadata` with an object |
 | 33 | A refined query that fails the validation of a query (task 3.3) | Left out of `queries_used`: the list says what RAGFlow was asked, and `searches_run` is its length (criterion 8.31) | List it from the moment it is given, before its search is sent, as v0.2.1 does |
+| 34 | Who runs the live check that the model of the owner accepts a JSON schema in `response_format` | The owner, with the release binary once task 4.4 exists; the fallback that repeats a call once without the format is built only if that check fails | An agent runs it with a key that the owner puts into the environment of the shell; or the fallback is built now |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
@@ -641,7 +644,9 @@ Run against the published binary, by the owner. These cannot be automated.
    and `merged` is false. Level 2: at most two passes, and the second pass runs only when the
    analysis still reports missing aspects. Level 3: `merged` is true and the result holds chunks
    found by more than one query. Check the model name rule of criterion 7.13 for the provider in
-   use, the time of each call against the budget of 60 seconds, and the cost.
+   use, the time of each call against the budget of 60 seconds, and the cost. The owner runs it
+   with the release binary once task 4.4 exists (decision 34). A provider that rejects the JSON
+   schema in `response_format` means that the fallback is built before the release.
 6. Behind Cloudflare Access: a request with both headers succeeds; removing one gives 403.
 7. Codex CLI and Antigravity CLI connect with the same binary.
 8. Startup time to the `initialize` answer, noted in the release notes.
