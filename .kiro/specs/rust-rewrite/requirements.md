@@ -554,6 +554,10 @@ so that the port does not change behavior by accident.
     object, the server shall fail the call with `API Error: Retrieval query failed: metadata
     of the answer is not an object`. v0.2.1 raises on it after the loop ran and answers a
     standard retrieval, a second call to RAGFlow, without deepening metadata.
+31. `queries_used` shall hold the query of every search that was sent, and `searches_run`
+    shall be its length. A refined query that fails the validation of a query is in the log
+    only. v0.2.1 lists a refined query from the moment it is given, before its search is
+    sent.
 
 ### Requirement 9: Process, logging and shutdown
 

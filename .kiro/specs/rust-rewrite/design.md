@@ -549,7 +549,7 @@ The owner took decisions 1 to 19 on 2026-12-08, after the assessment of the spec
 20 to 23 on 2026-12-14, in a menu on the differences that tasks 1.4 and 2.1 to 2.3 had found
 without a rule, decision 24 the same day, in a menu on the difference that task 2.5 had
 found, decision 25 the same day, in a menu on the two differences that task 2.6 had found,
-and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27 to 32
+and decision 26 on 2026-12-15, in a menu after the live run of task 1.6, and decisions 27 to 33
 the same day, in a menu on the differences that tasks 3.1 to 3.3 had found. The last column
 keeps the alternative each decision had, for the record.
 
@@ -587,6 +587,7 @@ keeps the alternative each decision had, for the record.
 | 30 | A chunk that is not an object, or whose content is not text (task 3.2) | No content: the pass goes on with the other chunks (criterion 8.28) | Raise, as v0.2.1 does, so that the deepening fails and a second standard retrieval answers |
 | 31 | A provider call that fails (task 3.3) | The library repeats it: up to three times for 429, 5xx and a connection that cannot be made, under the deadline of the call; a repeated call counts as one call (criterion 8.29) | One request per call, as built; two repeats with a retry policy of our own, the owner's first choice on a wrong figure for v0.2.1; or as many as v0.2.1 sends: seven or four, a wrong key included |
 | 32 | An answer of the last search whose `metadata` is not an object (task 3.3) | Fail the call, as built (criterion 8.30) | A second standard retrieval without a report, as v0.2.1 answers; or replace the `metadata` with an object |
+| 33 | A refined query that fails the validation of a query (task 3.3) | Left out of `queries_used`: the list says what RAGFlow was asked, and `searches_run` is its length (criterion 8.31) | List it from the moment it is given, before its search is sent, as v0.2.1 does |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
