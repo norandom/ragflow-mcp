@@ -2,8 +2,8 @@
 //!
 //! A provider answers the two questions of a pass. [`Prompt`] is one of these questions and
 //! [`Provider`] is what answers it; [`llm`] is the provider the release talks to, configured
-//! from the settings. The questions themselves come with [`prompts`] (task 3.2), the loop
-//! that asks them with task 3.3 and the combined result of level 3 with task 3.4.
+//! from the settings. The questions themselves come with [`prompts`], the loop that asks
+//! them with task 3.3 and the combined result of level 3 with task 3.4.
 
 pub mod llm;
 pub mod prompts;
@@ -16,7 +16,7 @@ use tokio::time::Instant;
 
 /// One question to the provider, sent as one chat-completion request.
 ///
-/// The system message carries the field list and the schema, the user message the inputs of
+/// The system message carries the field list of the schema, the user message the inputs of
 /// the question. The provider answers with a JSON object that follows the schema.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Prompt {
@@ -30,7 +30,7 @@ pub struct Prompt {
     pub schema: Value,
 }
 
-/// Why a call to the provider gave no answer (criteria 7.8 and 7.9).
+/// Why a call to the provider gave no answer that can be used (criteria 7.8 and 7.9).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderError {
     /// The deadline of the call passed before the answer came (criterion 7.15).
@@ -38,7 +38,8 @@ pub enum ProviderError {
     /// The provider could not be reached or answered with an error. The text says what
     /// happened.
     Call(String),
-    /// The answer came but is not a JSON object. The text says what came instead.
+    /// The answer came but cannot be used: it is not a JSON object, or it is one without a
+    /// field of the question or with a field of another type. The text says what is wrong.
     Answer(String),
 }
 
@@ -47,7 +48,7 @@ impl fmt::Display for ProviderError {
         match self {
             Self::Deadline => f.write_str("the call ended at its deadline"),
             Self::Call(text) => write!(f, "the call failed: {text}"),
-            Self::Answer(text) => write!(f, "the answer is not a JSON object: {text}"),
+            Self::Answer(text) => write!(f, "the answer cannot be used: {text}"),
         }
     }
 }

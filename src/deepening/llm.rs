@@ -318,7 +318,9 @@ fn call_detail(error: OpenAIError) -> String {
 /// The content of the first message of `response` as a JSON object (criterion 7.8).
 fn answer(response: CreateChatCompletionResponse) -> Result<Value, ProviderError> {
     let Some(choice) = response.choices.into_iter().next() else {
-        return Err(ProviderError::Answer("the answer has no choice".to_owned()));
+        return Err(ProviderError::Answer(
+            "no choice in the response".to_owned(),
+        ));
     };
     let message = choice.message;
     if let Some(refusal) = message.refusal.filter(|refusal| !refusal.is_empty()) {
@@ -335,7 +337,7 @@ fn answer(response: CreateChatCompletionResponse) -> Result<Value, ProviderError
         .map_err(|error| ProviderError::Answer(format!("the content is not JSON: {error}")))?;
     if !value.is_object() {
         return Err(ProviderError::Answer(format!(
-            "the content is {}",
+            "the content is {}, not an object",
             kind(&value)
         )));
     }
@@ -343,7 +345,7 @@ fn answer(response: CreateChatCompletionResponse) -> Result<Value, ProviderError
 }
 
 /// The kind of a JSON value, for a message.
-fn kind(value: &Value) -> &'static str {
+pub(super) fn kind(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "a boolean",
@@ -604,7 +606,7 @@ mod tests {
             assert!(
                 error
                     .to_string()
-                    .starts_with(&format!("the answer is not a JSON object: {text}")),
+                    .starts_with(&format!("the answer cannot be used: {text}")),
                 "{error}"
             );
         }
@@ -618,12 +620,14 @@ mod tests {
         assert!(
             error
                 .to_string()
-                .starts_with("the answer is not a JSON object: the content is not JSON"),
+                .starts_with("the answer cannot be used: the content is not JSON"),
             "{error}"
         );
         assert_eq!(
             answer(CreateChatCompletionResponse::default()),
-            Err(ProviderError::Answer("the answer has no choice".to_owned()))
+            Err(ProviderError::Answer(
+                "no choice in the response".to_owned()
+            ))
         );
         let mut refused = response(None);
         refused.choices[0].message.refusal = Some("I cannot help with that".to_owned());

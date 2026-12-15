@@ -12,6 +12,7 @@ the owner's instance (`../ragflow/captured_2026-12-15.json`).
 | `not_found_messages.json` | the dataset-not-found message for 25 lists of names | `record_not_found_messages.py` |
 | `validation.json` | what the validators of `common/validation.py` return, one call per line | `record_validation_vectors.py` |
 | `document_match.json` | what `find_document_by_name` of `client/ragflow.py` answers for a document name and a document listing, one case per line | `record_document_match.py` |
+| `deepening_inputs.json` | what `extract_content_summary` and `extract_key_context` of `dspy/deepening.py` answer for a retrieval response, one case per line | `record_deepening_inputs.py` |
 | `tools_list.json` | the answer to `tools/list`, with the one change to it that Requirement 8 approves (8.9) | `record_tool_text.py` |
 | `ragflow_<tool>.json` (eight files) | for each tool, the text of its calls for the RAGFlow responses that the case names | `record_tool_text.py` |
 | `error_<row>.json` (five files) | for each error row of Table 2 of the spec, the calls that end in that row | `record_tool_text.py` |
@@ -23,6 +24,7 @@ To record again, from the repository root at commit `ed6c753`:
     uv run --locked python tests/fixtures/v0.2.1/record_not_found_messages.py
     uv run --locked python tests/fixtures/v0.2.1/record_validation_vectors.py
     uv run --locked python tests/fixtures/v0.2.1/record_document_match.py
+    uv run --locked python tests/fixtures/v0.2.1/record_deepening_inputs.py
     uv run --locked python tests/fixtures/v0.2.1/record_tool_text.py
 
 `validation.json` gives the answer the Rust server must give. It differs from the output
@@ -41,6 +43,15 @@ plays no part. The port has to give the same answer; the unit tests of
 two matches of equal score whose `update_time` values are arrays. v0.2.1 orders them as
 Python orders lists, and the port answers `error`, as criterion 5.10 of the rust-rewrite
 spec says; criterion 8.21 lists the difference.
+
+`deepening_inputs.json` was recorded on 2026-12-15. It gives one case per line: the response
+of a retrieval, the summary that v0.2.1 gives its analysis, and the context it gives its
+refinement. The port has to build the same texts (criteria 7.5 to 7.7 of the rust-rewrite
+spec); the unit tests of `src/deepening/prompts.rs` replay every case. Left out, with unit
+tests in the port instead: the response shape that RAGFlow documents, with `data` an object
+that holds `chunks`, which v0.2.1 cannot read and the port reads (criterion 7.4; criterion
+8.1 lists the difference), and a chunk that is not an object or content that is not text,
+which make v0.2.1 raise and the port take as no content.
 
 The files of `record_tool_text.py` hold one object per call: `tool` and `arguments` as
 sent; `setup` when the call needs a client built from settings or an active session;
