@@ -357,6 +357,11 @@ async fn fails_the_call_when_the_provider_answers_with_an_error_or_closes() {
         text.contains("500") && text.contains("upstream is down"),
         "{text}"
     );
+    assert_eq!(
+        fake.requests().len(),
+        1,
+        "one request per call: a call that answers with an error is not repeated"
+    );
 
     let fake = FakeProvider::start();
     fake.close_connection();
@@ -375,6 +380,11 @@ async fn fails_the_call_when_the_provider_answers_with_an_error_or_closes() {
     assert!(
         !text.is_empty() && !text.contains("127.0.0.1"),
         "the message has no URL: {text}"
+    );
+    assert_eq!(
+        fake.requests().len(),
+        1,
+        "one request per call: a call whose connection closes is not repeated"
     );
 }
 

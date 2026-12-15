@@ -11,38 +11,44 @@
 //! mod fake_provider;
 //! ```
 
+// A test binary that includes both fakes loads the shared module twice, once per fake;
+// each copy is the server of its fake.
+#[allow(clippy::duplicate_mod)]
 #[path = "common/mod.rs"]
-mod common;
+pub mod common;
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
 use serde_json::json;
 
 use common::{FakeHttp, RecordedRequest, Reply};
 
-/// What the fake answers to a chat completion request.
+/// One step of what the fake answers to the requests: the steps of a script are handed out
+/// one after the other.
 #[derive(Clone, Debug)]
-enum Answer {
-    /// A finished message with that content.
+pub enum Step {
+    /// A finished message whose content is that text.
     Content(String),
-    /// Another reply: an error, a closed connection or a hang.
+    /// Another reply: an error status, a closed connection or a hang.
     Failure(Reply),
 }
 
 /// A fake provider on an ephemeral port of localhost.
 pub struct FakeProvider {
     http: FakeHttp,
-    answer: Arc<Mutex<Answer>>,
+    /// The steps the requests get, in their order; an empty script answers `{}`.
+    script: Arc<Mutex<VecDeque<Step>>>,
 }
 
 impl FakeProvider {
     /// Starts a fake whose messages are empty JSON objects.
     pub fn start() -> Self {
         let http = FakeHttp::start();
-        let answer = Arc::new(Mutex::new(Answer::Content("{}".to_owned())));
-        let scripted = answer.clone();
+        let script = Arc::new(Mutex::new(VecDeque::new()));
+        let scripted = Arc::clone(&script);
         http.fallback(move |request| complete(request, &scripted));
-        Self { http, answer }
+        Self { http, script }
     }
 
     /// The base URL of the API, `http://127.0.0.1:{port}/v1`, without a trailing slash.
@@ -52,22 +58,39 @@ impl FakeProvider {
 
     /// Makes every message carry that content from now on.
     pub fn set_answer(&self, content: &str) {
-        *self.answer.lock().expect("answer poisoned") = Answer::Content(content.to_owned());
+        self.set_answers(&[content]);
+    }
+
+    /// Makes the messages carry these contents, in the order of the requests; once the
+    /// list is used up, the last one again.
+    pub fn set_answers(&self, contents: &[&str]) {
+        self.script(
+            contents
+                .iter()
+                .map(|content| Step::Content((*content).to_owned()))
+                .collect(),
+        );
+    }
+
+    /// Answers the requests with these steps, in their order; once the list is used up,
+    /// the last one again.
+    pub fn script(&self, steps: Vec<Step>) {
+        *self.script.lock().expect("script poisoned") = steps.into();
     }
 
     /// Answers with that status and body from now on.
     pub fn fail_with(&self, status: u16, body: &str) {
-        *self.answer.lock().expect("answer poisoned") = Answer::Failure(Reply::text(status, body));
+        self.script(vec![Step::Failure(Reply::text(status, body))]);
     }
 
     /// Closes the connection of every request without answering, from now on.
     pub fn close_connection(&self) {
-        *self.answer.lock().expect("answer poisoned") = Answer::Failure(Reply::close_connection());
+        self.script(vec![Step::Failure(Reply::close_connection())]);
     }
 
     /// Lets every request wait without an answer, from now on.
     pub fn hang(&self) {
-        *self.answer.lock().expect("answer poisoned") = Answer::Failure(Reply::hang());
+        self.script(vec![Step::Failure(Reply::hang())]);
     }
 
     /// Every recorded request, oldest first.
@@ -81,11 +104,18 @@ impl FakeProvider {
     }
 }
 
-fn complete(request: &RecordedRequest, answer: &Mutex<Answer>) -> Reply {
-    let answer = answer.lock().expect("answer poisoned");
-    let content = match &*answer {
-        Answer::Content(content) => content,
-        Answer::Failure(reply) => return reply.clone(),
+fn complete(request: &RecordedRequest, script: &Mutex<VecDeque<Step>>) -> Reply {
+    let step = {
+        let mut script = script.lock().expect("script poisoned");
+        match script.len() {
+            0 => Step::Content("{}".to_owned()),
+            1 => script[0].clone(),
+            _ => script.pop_front().expect("a step"),
+        }
+    };
+    let content = match step {
+        Step::Content(content) => content,
+        Step::Failure(reply) => return reply,
     };
     let body = request.body_json().unwrap_or_else(|| json!({}));
     Reply::json(
@@ -114,6 +144,7 @@ mod tests {
     use serde_json::json;
 
     use super::FakeProvider;
+    use super::Step;
     use super::common::Reply;
 
     const KEY: &str = "sk-test-0123456789";
@@ -154,6 +185,24 @@ mod tests {
             content(&fake.base_url()).await,
             "  {\"refinement_needed\": false}  "
         );
+    }
+
+    #[tokio::test]
+    async fn answers_in_the_order_of_the_script_and_the_last_one_again() {
+        let fake = FakeProvider::start();
+        fake.set_answers(&["first", "second"]);
+        assert_eq!(content(&fake.base_url()).await, "first");
+        assert_eq!(content(&fake.base_url()).await, "second");
+        assert_eq!(content(&fake.base_url()).await, "second");
+
+        fake.script(vec![
+            Step::Content("third".to_owned()),
+            Step::Failure(Reply::close_connection()),
+        ]);
+        assert_eq!(content(&fake.base_url()).await, "third");
+        assert!(completion(&fake.base_url()).send().await.is_err());
+        assert!(completion(&fake.base_url()).send().await.is_err());
+        assert_eq!(fake.requests().len(), 6);
     }
 
     #[tokio::test]

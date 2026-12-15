@@ -12,8 +12,11 @@
 //! mod fake_ragflow;
 //! ```
 
+// A test binary that includes both fakes loads the shared module twice, once per fake;
+// each copy is the server of its fake.
+#[allow(clippy::duplicate_mod)]
 #[path = "common/mod.rs"]
-mod common;
+pub mod common;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -291,17 +294,22 @@ impl FakeRagflow {
     /// the requests and with status 200; once the list is used up, the last body again.
     pub fn script(&self, method: &str, path: &str, bodies: &[Json]) {
         assert!(!bodies.is_empty(), "a script needs a body");
-        let remaining = Arc::new(Mutex::new(bodies.to_vec()));
+        let replies: Vec<Reply> = bodies.iter().map(|body| Reply::json(200, body)).collect();
+        self.script_replies(method, path, &replies);
+    }
+
+    /// Answers requests with that method and path with these replies, in the order of the
+    /// requests; once the list is used up, the last reply again.
+    pub fn script_replies(&self, method: &str, path: &str, replies: &[Reply]) {
+        assert!(!replies.is_empty(), "a script needs a reply");
+        let remaining = Arc::new(Mutex::new(replies.to_vec()));
         self.http.route(method, path, move |_| {
-            let body = {
-                let mut remaining = remaining.lock().expect("scripted bodies poisoned");
-                if remaining.len() > 1 {
-                    remaining.remove(0)
-                } else {
-                    remaining[0].clone()
-                }
-            };
-            Reply::json(200, &body)
+            let mut remaining = remaining.lock().expect("scripted replies poisoned");
+            if remaining.len() > 1 {
+                remaining.remove(0)
+            } else {
+                remaining[0].clone()
+            }
         });
     }
 
@@ -366,7 +374,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::common::FakeHttp;
+    use super::common::{FakeHttp, Reply};
     use super::{FakeRagflow, Instance, query_param};
 
     const KEY: &str = "test-key-0123456789";
@@ -387,6 +395,29 @@ mod tests {
             .send()
             .await
             .expect("the fake answers")
+    }
+
+    #[tokio::test]
+    async fn answers_a_route_with_the_scripted_replies_in_order() {
+        let fake = FakeRagflow::start();
+        let url = format!("{}/api/v1/datasets", fake.base_url());
+        fake.script_replies(
+            "GET",
+            "/api/v1/datasets",
+            &[
+                Reply::json(200, &json!({"code": 0, "data": [{"id": "x"}], "total": 1})),
+                Reply::text(503, "later"),
+            ],
+        );
+
+        let first = get(&url)
+            .await
+            .json::<serde_json::Value>()
+            .await
+            .expect("JSON");
+        assert_eq!(first["data"][0]["id"], "x");
+        assert_eq!(get(&url).await.status(), 503);
+        assert_eq!(get(&url).await.status(), 503, "the last reply again");
     }
 
     #[tokio::test]

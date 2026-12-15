@@ -18,6 +18,7 @@ use std::time::Duration;
 use async_openai::Client;
 use async_openai::config::OpenAIConfig;
 use async_openai::error::OpenAIError;
+use async_openai::middleware::ReqwestService;
 use async_openai::types::chat::{
     ChatCompletionRequestMessage, ChatCompletionRequestSystemMessage,
     ChatCompletionRequestSystemMessageContent, ChatCompletionRequestUserMessage,
@@ -234,7 +235,10 @@ impl LlmProvider {
                 ))
             })?;
         Ok(Self {
-            http: Client::build(http, openai),
+            // One request per call. The client the library builds for a `reqwest::Client`
+            // repeats a call that answers 429 or 5xx, or whose connection fails, up to three
+            // times; the plain transport is given instead, so that a call is one request.
+            http: Client::with_config(openai).with_http_service(ReqwestService::new(http)),
             model,
         })
     }
@@ -362,16 +366,31 @@ pub(super) fn kind(value: &Value) -> &'static str {
 /// invalid one the settings are read again on the next call, as v0.2.1 does.
 pub struct ProviderSlot {
     source: Arc<dyn SettingsSource + Send + Sync>,
+    /// The API base of the provider in place of the endpoint of Table 7, when it has one.
+    api_base: Option<String>,
     /// The provider of the first valid configuration.
     configured: OnceLock<Arc<LlmProvider>>,
 }
 
 impl ProviderSlot {
-    /// A slot that reads the provider settings from `source`.
+    /// A slot that reads the provider settings from `source`; its provider talks to the
+    /// endpoint of Table 7.
     #[must_use]
     pub fn new(source: Arc<dyn SettingsSource + Send + Sync>) -> Self {
         Self {
             source,
+            api_base: None,
+            configured: OnceLock::new(),
+        }
+    }
+
+    /// [`Self::new`] with every provider at the API `api_base`, in place of the endpoint of
+    /// Table 7: for a provider on localhost, which is how the tests run.
+    #[must_use]
+    pub fn with_api_base(source: Arc<dyn SettingsSource + Send + Sync>, api_base: &str) -> Self {
+        Self {
+            source,
+            api_base: Some(api_base.to_owned()),
             configured: OnceLock::new(),
         }
     }
@@ -391,7 +410,10 @@ impl ProviderSlot {
         }
         let settings = load_settings(self.source.as_ref())
             .map_err(|error| ProviderConfigurationError(error.tool_text()))?;
-        let endpoint = endpoint(settings.deepening.as_ref())?;
+        let mut endpoint = endpoint(settings.deepening.as_ref())?;
+        if let Some(api_base) = &self.api_base {
+            endpoint.api_base = api_base.clone();
+        }
         let model = settings
             .deepening
             .map_or_else(String::new, |config| model_name(&config));
