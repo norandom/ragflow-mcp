@@ -264,8 +264,9 @@ program.
   targeted crate over a DSPy counterpart (2026-12-07).
 - **Alternatives**: drop deepening; keep a Python side process; a DSPy counterpart (`dspy-rs`,
   `dsrust`); a provider client crate; `reqwest` directly.
-- **Selected**: `async-openai` 0.43 with its default features (its only feature is `rustls`; there
-  is no `chat-completion` feature: corrected 2026-12-14, task 1.1), on the shared HTTP client,
+- **Selected**: `async-openai` 0.43 with its `chat-completion` feature and the default `rustls`
+  (the crate has that feature; the correction of 2026-12-14, task 1.1, that it has none, was
+  itself wrong and is set right 2026-12-15, task 3.1), on the shared HTTP client,
   with a JSON-schema response format for the answer. Each pass makes two calls, analyze and
   refine, with the inputs built by the truncation rules in v0.2.1. The crate is used in
   `deepening/llm.rs` only, behind the `Provider` trait.

@@ -56,12 +56,13 @@ else needs a line in this table.
 | `serde_json` | 1.0.157 | `preserve_order`, `float_roundtrip` |
 | `thiserror` | 2.0.21 | |
 | `tracing`, `tracing-subscriber` | 0.1.44, 0.3.23 | `env-filter`, `fmt` |
-| `async-openai` | 0.43.0 | default features (`rustls`, its only feature; there is no `chat-completion` feature); the two provider calls of deepening only |
+| `async-openai` | 0.43.0 | `chat-completion` (which turns on `chat-completion-types` and `_api`) and the default `rustls`; the two provider calls of deepening only. Without `chat-completion` the crate compiles out its client, its config and the chat types. The entry of task 1.1, that the crate has no `chat-completion` feature, was wrong; corrected 2026-12-15, task 3.1 |
 
 `async-openai` is the targeted crate the owner asked for in place of a DSPy counterpart. It adds
-10 packages and no `chrono` (`research.md`, section 3). Without it the same two calls go over
-`reqwest` with about 40 lines of types; that changes `deepening/llm.rs` only. The owner chose the
-crate (decision 11).
+18 packages with the `chat-completion` feature (`research.md`, section 3, counted 10 for the
+default features alone; measured 2026-12-15, task 3.1) and no `chrono`. Without it the same two
+calls go over `reqwest` with about 40 lines of types; that changes `deepening/llm.rs` only. The
+owner chose the crate (decision 11).
 
 `float_roundtrip` makes a number parsed from a RAGFlow response print back as the same text, which
 criterion 1.7 of the requirements needs for a similarity such as `0.8472131509780884`. Proxies

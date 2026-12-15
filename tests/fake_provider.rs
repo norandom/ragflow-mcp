@@ -114,7 +114,7 @@ mod tests {
     use serde_json::json;
 
     use super::FakeProvider;
-    use crate::common::Reply;
+    use super::common::Reply;
 
     const KEY: &str = "sk-test-0123456789";
 

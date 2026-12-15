@@ -200,7 +200,7 @@ fn transport_error(error: reqwest::Error) -> ToolError {
 
 /// What went wrong, with the errors behind it: the text of the error and of each error it
 /// wraps, joined by colons.
-fn error_detail(error: &reqwest::Error) -> String {
+pub(crate) fn error_detail(error: &reqwest::Error) -> String {
     use std::error::Error as _;
 
     let mut detail = error.to_string();
