@@ -57,6 +57,7 @@ else needs a line in this table.
 | `thiserror` | 2.0.21 | |
 | `tracing`, `tracing-subscriber` | 0.1.44, 0.3.23 | `env-filter`, `fmt` |
 | `async-openai` | 0.43.0 | `chat-completion` (which turns on `chat-completion-types` and `_api`) and the default `rustls`; the two provider calls of deepening only. Without `chat-completion` the crate compiles out its client, its config and the chat types. The entry of task 1.1, that the crate has no `chat-completion` feature, was wrong; corrected 2026-12-15, task 3.1 |
+| the crates of the spec `agent-setup` | pinned in `.kiro/specs/agent-setup/design.md`, 2026-12-16 | The installer, the work model and the updater add `sha2`, `tempfile`, `fs-err`, `jsonc-parser`, `toml_edit`, `similar`, `which`, `etcetera`, `self_update`, `zipsign-api`, `ratatui`, `crossterm`, `indicatif`, `self-replace`, `winreg` and `windows-sys`, and `httpmock` and `zip` for the tests. `rmcp` gains `client` and `transport-child-process` in the runtime set, with `default-features = false` kept (task 1.2 of that spec) |
 
 `async-openai` is the targeted crate the owner asked for in place of a DSPy counterpart. It adds
 18 packages with the `chat-completion` feature (`research.md`, section 3, counted 10 for the

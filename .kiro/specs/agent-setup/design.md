@@ -53,12 +53,13 @@ needs, and the test of the model.
 ### Allowed Dependencies
 
 The table of `rust-rewrite/design.md` stays and gets one line that points here. The crates
-below are the ones mmhmem pins, at the same versions, and nothing else. A crate that is in
-neither table is not added. Task 1.2 confirms each version and records what it pulls in.
+below are the ones mmhmem pins, at the same versions except in the three rows that say so,
+and nothing else. A crate that is in neither table is not added. Task 1.2 confirmed each
+version on 2026-12-16 and recorded what each pulls in (`research.md`, section 10).
 
 | Crate | Pin and features | Used by | For |
 |---|---|---|---|
-| `sha2` | `=0.11.1` | `setup/record*.rs`, `plan*.rs`, `release*.rs` | SHA-256 of files, entries and the binary |
+| `sha2` | `=0.11.3`, the version `Cargo.lock` of `main` already held; the pin of mmhmem (`0.11.1`) would downgrade it | `setup/record*.rs`, `plan*.rs`, `release*.rs` | SHA-256 of files, entries and the binary |
 | `tempfile` | `=3.27.0` | `setup/fsx.rs`, `release_local.rs` | atomic writes, the local release server |
 | `fs-err` | `=3.3.2` | `setup/*` | IO errors that name the file |
 | `jsonc-parser` | `=0.34.0`, `cst` | `setup/edit/json.rs` | JSON and JSONC edits that keep comments and order |
@@ -66,14 +67,14 @@ neither table is not added. Task 1.2 confirms each version and records what it p
 | `similar` | `=3.2.1` | `setup/plan.rs` | the diff of the review screen |
 | `which` | `=8.0.6` | `setup/agents/env.rs` | find the program of an agent on `PATH` |
 | `etcetera` | `=0.11.0` | `setup/dirs.rs` | the home folder of the user |
-| `self_update` | `=1.3.3`, no default features; `reqwest`, `rustls`, `github`, `archive-tar`, `compression-tar-gz`, `archive-zip`, `compression-zip-deflate`, `signatures`, `checksums` | `setup/release.rs` | the release lookup, the signed download, the replace of the binary |
-| `zipsign-api` | `=0.2.2`, `verify-tar`, `verify-zip` | `setup/release_sums.rs` | the detached signature of `SHA256SUMS` |
+| `self_update` | `=1.3.4` (mmhmem pins 1.3.3; 1.3.4 differs in the `zipsign-api` it needs), no default features; `reqwest`, `rustls`, `github`, `archive-tar`, `compression-tar-gz`, `archive-zip`, `compression-zip-deflate`, `signatures`, `checksums` | `setup/release.rs` | the release lookup, the signed download, the replace of the binary |
+| `zipsign-api` | `=0.3.0` (mmhmem pins 0.2.2): its `ed25519-dalek` 3 uses a `curve25519-dalek` without RUSTSEC-2026-0620, so `cargo audit` stays clean; `verify-tar`, `verify-zip` | `setup/release_sums.rs` | the detached signature of `SHA256SUMS` |
 | `indicatif` | `=0.18.6` | pulled in by `self_update`; pinned, not used | one version of it in `Cargo.lock` |
 | `self-replace` | `=1.5.1` | `setup/plan_apply.rs`, `release.rs` | the deferred self-delete on Windows |
 | `ratatui` | `=0.30.2`, `crossterm` | `setup/ui/app*.rs` | the full-screen menu |
 | `crossterm` | `=0.29.0`, `use-dev-tty` on macOS | `setup/ui/app_term.rs` | raw mode, the alternate screen, the keys |
 | `winreg` | `=0.56.0`, Windows | `setup/user_path.rs` | `HKCU\Environment\Path` |
-| `windows-sys` | `=0.61.2`, Windows; `Win32_Security`, `Win32_Security_Authorization`, `Win32_Storage_FileSystem`, `Win32_System_Diagnostics_ToolHelp`, `Win32_System_Threading`, `Win32_UI_WindowsAndMessaging` | `setup/fsx.rs`, `user_path.rs`, `running.rs` | the access list for the owner, `ReplaceFileW`, the list of processes, `WM_SETTINGCHANGE` |
+| `windows-sys` | `=0.61.2`, Windows; `Win32_Foundation`, `Win32_Security`, `Win32_Security_Authorization`, `Win32_Storage_FileSystem`, `Win32_System_Diagnostics_ToolHelp`, `Win32_System_Threading`, `Win32_UI_WindowsAndMessaging` | `setup/fsx.rs`, `user_path.rs`, `running.rs` | the access list for the owner, `ReplaceFileW`, the list of processes, `WM_SETTINGCHANGE`; `Win32_Foundation` holds the types the other six need |
 | `rmcp` | as pinned; `client` and `transport-child-process` added to the features of the runtime, `default-features = false` kept | `setup/check_session.rs` | the client of the functional check |
 
 Development only: `httpmock =0.9.0`, `zipsign-api` with its sign features, `zip =9.3.0`,
@@ -130,7 +131,8 @@ flowchart TD
 - Rust, the pinned toolchain; the libraries of the table above.
 - The client of `rmcp` for the functional check; `async-openai` through the provider of the
   server for the test of the model.
-- zipsign 0.2.2 as a command in CI; PowerShell for every script.
+- zipsign 0.3.0 as a command in CI, the version of the `zipsign-api` of the table; PowerShell
+  for every script.
 
 ## File Structure Plan
 

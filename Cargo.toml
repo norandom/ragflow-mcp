@@ -12,11 +12,15 @@ publish = false
 # .kiro/specs/rust-rewrite/design.md; Cargo.lock pins them.
 
 [dependencies]
+# `client` and `transport-child-process` drive the functional check of the
+# installer (the spec agent-setup); neither brings `chrono`.
 rmcp = { version = "3.12.1", default-features = false, features = [
     "base64",
     "macros",
     "server",
     "schemars",
+    "client",
+    "transport-child-process",
 ] }
 reqwest = { version = "0.13.5", features = ["json"] }
 tokio = { version = "1.54.1", features = [
@@ -32,7 +36,75 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 async-openai = { version = "0.43.0", features = ["chat-completion"] }
 
+# The installer, the work model and the updater (the spec agent-setup): the
+# table in .kiro/specs/agent-setup/design.md, the versions of mmhmem.
+# SHA-256 of files, of entries and of the binary. The version that Cargo.lock
+# of main already held; the pin of mmhmem (0.11.1) would downgrade it.
+sha2 = "=0.11.3"
+# Atomic writes and the local release server.
+tempfile = "=3.27.0"
+# IO errors that name the file.
+fs-err = "=3.3.2"
+# JSON and JSONC edits that keep comments, whitespace and the order of the keys.
+jsonc-parser = { version = "=0.34.0", features = ["cst"] }
+# TOML edits that keep comments, whitespace and the order of the keys.
+toml_edit = "=0.25.18"
+# The diff of the review screen.
+similar = "=3.2.1"
+# The program of an agent on PATH.
+which = "=8.0.6"
+# The home folder of the user.
+etcetera = "=0.11.0"
+# The release lookup, the signed download and the replace of the binary: rustls
+# only, no default features. 1.3.4, not the 1.3.3 of mmhmem: it takes zipsign-api
+# 0.3, whose ed25519-dalek 3 has a curve25519-dalek without RUSTSEC-2026-0620.
+self_update = { version = "=1.3.4", default-features = false, features = [
+    "reqwest",
+    "rustls",
+    "github",
+    "archive-tar",
+    "compression-tar-gz",
+    "archive-zip",
+    "compression-zip-deflate",
+    "signatures",
+    "checksums",
+] }
+# The detached signature of SHA256SUMS.
+zipsign-api = { version = "=0.3.0", default-features = false, features = ["verify-tar", "verify-zip"] }
+# The full-screen menu: only the crossterm backend.
+ratatui = { version = "=0.30.2", default-features = false, features = ["crossterm"] }
+crossterm = "=0.29.0"
+# Pinned for self_update; no code of this crate uses it.
+indicatif = "=0.18.6"
+# The deferred self-delete on Windows.
+self-replace = "=1.5.1"
+
+# The bootstrap starts the installer with stdin from /dev/tty, which the
+# default reader of crossterm cannot read (as in mmhmem).
+[target.'cfg(target_os = "macos")'.dependencies]
+crossterm = { version = "=0.29.0", features = ["use-dev-tty"] }
+
+[target.'cfg(windows)'.dependencies]
+# HKCU\Environment\Path.
+winreg = "=0.56.0"
+# The access list for the owner only, ReplaceFileW, the list of the processes
+# and WM_SETTINGCHANGE.
+windows-sys = { version = "=0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [dev-dependencies]
 rmcp = { version = "3.12.1", default-features = false, features = ["client"] }
 tokio = { version = "1.54.1", features = ["test-util", "io-util"] }
 wiremock = "0.6.5"
+# The fake GitHub of the release tests, the signing side of the test keys and
+# the archives of the tests.
+httpmock = "=0.9.0"
+zipsign-api = { version = "=0.3.0", default-features = false, features = ["sign-zip", "sign-tar"] }
+zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }

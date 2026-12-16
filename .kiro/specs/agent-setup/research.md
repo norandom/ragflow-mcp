@@ -170,23 +170,24 @@ key is derived with `zipsign gen-key --extract` and must match a key parsed from
 
 ## 4 The libraries
 
-Each version is the pin of mmhmem's `Cargo.toml`, read on 2026-12-16. Task 1.2 adds them,
-reads what each pulls in and records it here. The source of `self_update` 1.3.3 is not in
-the local cargo home today: what the research says about its embedded signature and its
-checksum asset comes from the module docs and the builder calls of mmhmem, not from the
-crate.
+Each version was the pin of mmhmem's `Cargo.toml`, read on 2026-12-16. Task 1.2 added the
+crates and kept every version but three, which the table gives with the reasons (section
+10). What this section says about the embedded signature and the checksum asset of
+`self_update` comes from the module docs and the builder calls of mmhmem, not from the
+crate; the source of the version that is pinned is in the local cargo home since task 1.2,
+to be read when `setup/release.rs` is written.
 
-| Crate | Pin in mmhmem | Used for | Known |
+| Crate | Pin in mmhmem, and here when different | Used for | Known |
 |---|---|---|---|
-| `self_update` | `=1.3.3`, no default features, with `reqwest`, `rustls`, `github`, the tar and zip formats, `signatures`, `checksums` | the lookup, the download, the replace | its feature `reqwest` reuses the `reqwest` of the crate in mmhmem; to read in task 1.2 |
-| `zipsign-api` | `=0.2.2`, `verify-tar`, `verify-zip`; the sign features for the tests | the detached signature, the signature in the archive | used as mmhmem's `release_sums.rs` and `release_fixtures.rs` do |
+| `self_update` | `=1.3.3` in mmhmem, `=1.3.4` here (section 10), no default features, with `reqwest`, `rustls`, `github`, the tar and zip formats, `signatures`, `checksums` | the lookup, the download, the replace | its feature `reqwest` reuses the one `reqwest` 0.13.5 of the crate; its other dependencies are `flate2`, `http`, `log`, `regex`, `self-replace`, `semver`, `serde`, `serde_json`, `sha2`, `tar`, `tempfile`, `urlencoding`, `zip` and `zipsign-api` |
+| `zipsign-api` | `=0.2.2` in mmhmem, `=0.3.0` here (section 10), `verify-tar`, `verify-zip`; the sign features for the tests | the detached signature, the signature in the archive | used as mmhmem's `release_sums.rs` and `release_fixtures.rs` do; it needs `ed25519-dalek`, `pem`, `base64` and `zip` |
 | `jsonc-parser` | `=0.34.0`, `cst` | JSON and JSONC edits | the API of `edit/json.rs` of mmhmem |
 | `toml_edit` | `=0.25.18` | TOML edits | the API of `edit/toml.rs` of mmhmem |
 | `ratatui`, `crossterm` | `=0.30.2`, `=0.29.0` (`use-dev-tty` on macOS) | the menu | `TestBackend` for the tests |
 | `winreg`, `windows-sys` | `=0.56.0`, `=0.61.2` | `PATH`, the access list, `ReplaceFileW`, the list of processes | the features named in the table of the design |
 | `tempfile`, `fs-err`, `similar`, `which`, `etcetera`, `self-replace`, `indicatif` | `=3.27.0`, `=3.3.2`, `=3.2.1`, `=8.0.6`, `=0.11.0`, `=1.5.1`, `=0.18.6` | writing, errors, the diff, `PATH`, the home, the self-delete, a pin | `indicatif` is not used by the code of mmhmem; it is pinned for `self_update` |
 | `httpmock`, `zip` | `=0.9.0`, `=9.3.0`, development | the fake GitHub, the archives of the tests | as mmhmem's dev-dependencies |
-| `sha2` | `=0.11.1` | SHA-256 | this crate has no crate for hashes today |
+| `sha2` | `=0.11.1` in mmhmem, `=0.11.3` here (section 10) | SHA-256 | the version `Cargo.lock` of `main` already held |
 
 Not adopted: `insta` (the tests assert the rendered text), `assert_fs` (the tests use
 `tempfile`), `anyhow` (errors are types of the module).
@@ -229,11 +230,11 @@ Five assumptions of the research brief were wrong, and the spec is written witho
 
 ## 8 What the tasks settle
 
-Task 1.1 settled its question on 2026-12-16 (section 9). The others:
+Task 1.1 settled its question on 2026-12-16 (section 9), and task 1.2 its three (section
+10). The others:
 
 | Task | Question |
 |---|---|
-| 1.2 | the versions and the transitive packages of the crates; that the features `client` and `transport-child-process` of `rmcp` pull no `chrono`; which `reqwest` `self_update` needs |
 | 2.2 | the header `Authorization` with an empty key |
 | 6.2 | `tar -xzf` on a signed archive |
 | 9.1 | which commands of the agents a hosted runner can run |
@@ -273,6 +274,52 @@ Side effects of OpenCode to keep in mind: its background service was running bef
 probe and after it, and it holds the handle of the folder of the probe, so an empty folder
 stays under the temporary directory until that instance unloads. The installer must not
 wait for the output of a command of OpenCode to close.
+
+## 10 The libraries, pinned on 2026-12-16 (task 1.2)
+
+`Cargo.toml` declares the crates of the table in the design, and `Cargo.lock` was resolved
+once: 390 packages in place of 261 (371 names in place of 249). No version that the lock of
+`main` held is gone.
+
+Three pins differ from mmhmem, each for a reason of this repository:
+
+| Crate | mmhmem | Here | Why |
+|---|---|---|---|
+| `sha2` | `=0.11.1` | `=0.11.3` | `Cargo.lock` of `main` already held 0.11.3; the pin of mmhmem would have downgraded `sha2` and `digest`, which `AGENTS.md` forbids. `self_update` takes any 0.11 |
+| `zipsign-api` | `=0.2.2` | `=0.3.0` | 0.2.2 needs `ed25519-dalek` 2, which needs `curve25519-dalek` 4.1.3. RUSTSEC-2026-0620 of 2026-11-29 covers that version, and the audit job of this repository fails on any advisory. 0.3.0 needs `ed25519-dalek` 3, which needs `curve25519-dalek` 5.1.0, the patched line. The features are the same: `verify-tar`, `verify-zip`, `sign-tar`, `sign-zip` |
+| `self_update` | `=1.3.3` | `=1.3.4` | 1.3.4 is the first version that takes `zipsign-api` 0.3; its dependencies and its features are those of 1.3.3 |
+
+mmhmem has `curve25519-dalek` 4.1.3 in its lock and runs no `cargo audit`.
+
+What the resolution shows:
+
+- `reqwest`: one version, 0.13.5, shared by `async-openai`, this crate and `self_update`.
+  It is the only HTTP client that is built. `ureq` is in the lock because a lock resolves
+  the optional dependencies of every feature, and no enabled feature of `self_update`
+  builds it: `cargo tree --locked --target all -i ureq` prints nothing.
+- `chrono`: none. The features `client` and `transport-child-process` of `rmcp` 3.14.0
+  bring `serde_path_to_error`, `tokio-stream`, `tokio/process` and `process-wrap` 11.1.0,
+  and nothing else.
+- `windows-sys`: 0.61.2 for `winreg`, `etcetera`, `self-replace`, `tempfile` and `zip`,
+  the version of the pin; 0.52.0 is the one `ring` needed before this task.
+- `sha2`: one version, 0.11.3.
+- A second `digest` line: 0.10.7, with `block-buffer` 0.10.4, `crypto-common` 0.1.7 and
+  `cpufeatures` 0.2.17. It comes from `httpmock`, a development dependency, through
+  `headers` 0.4.2 and `sha1` 0.10.7; no release binary carries it.
+- `ed25519-dalek` 3.0.0 brings `curve25519-dalek` 5.1.0, `ed25519`, `signature`,
+  `subtle`, `zeroize` and `sha2`; `zipsign-api` adds `pem` and `base64` 0.23.1.
+- `indicatif` 0.18.6 is built only because the pin names it: no enabled feature of
+  `self_update` uses it. It brings `console`, `portable-atomic`, `unit-prefix` and
+  `web-time`.
+- `zip` 9.3.0 brings `time` 0.3.55 (the date of an entry), `zopfli`, `crc32fast` and
+  `typed-path`; `flate2` and `tar` come with `self_update`.
+
+The other packages that gained a second version are `thiserror` and `thiserror-impl`
+(1.0.69 beside 2.0.21, for other systems than Windows) and `nix` (0.31.4 for `zip`,
+0.32.0 for `process-wrap`).
+
+`cargo audit` on the new lock: 1651 advisories loaded, no vulnerability, no warning
+(exit 0).
 
 ## References
 
