@@ -15,7 +15,18 @@
 //! - [`record_types`]: the validated value types of the record.
 //! - [`running`]: whether another process still runs the program.
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
+//! - [`download_line`]: the one-line progress of a download, on stderr.
+//! - [`release`]: the lookup, the verified download and the install of a release.
+//! - [`release_error`]: the refusals of the release chain, with the sentences of the design.
+//! - [`release_keys`]: the release signing public keys built into the binary.
+//! - [`release_latest`]: the newest stable release.
+//! - [`release_local`]: `--release-dir`, a folder served on `127.0.0.1` with the routes of
+//!   the GitHub API.
+//! - [`release_sums`]: `SHA256SUMS` and its detached signature.
+//! - [`release_target`]: the platforms that have a release.
+//! - `release_fixtures` (tests only): the signed test releases and a fake GitHub.
 
+pub mod download_line;
 pub mod edit;
 pub mod fsx;
 pub mod model_check;
@@ -24,5 +35,14 @@ pub mod record_check;
 pub mod record_drift;
 pub mod record_store;
 pub mod record_types;
+pub mod release;
+pub mod release_error;
+#[cfg(test)]
+pub(crate) mod release_fixtures;
+pub mod release_keys;
+pub mod release_latest;
+pub mod release_local;
+pub mod release_sums;
+pub mod release_target;
 pub mod running;
 pub mod user_path;

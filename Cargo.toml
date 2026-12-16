@@ -8,6 +8,16 @@ description = "Connect Claude Desktop and other MCP clients to RAGFlow"
 readme = "README.md"
 publish = false
 
+# The end-to-end job only (`.github/workflows/installer-e2e.yml`, the spec
+# agent-setup, component 14): that job builds a binary that also trusts a
+# throwaway release key, given at compile time in
+# RAGFLOW_E2E_RELEASE_PUBLIC_KEY (64 hex characters). Such a binary carries the
+# marker `ragflow-mcp-e2e-release-key-build` and must never be published: the
+# feature is never on in a release build, and scripts/publish-release.ps1
+# refuses a binary that has the marker.
+[features]
+e2e-release-key = []
+
 # Dependency versions and features follow the table in
 # .kiro/specs/rust-rewrite/design.md; Cargo.lock pins them.
 
