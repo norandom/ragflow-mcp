@@ -1,0 +1,197 @@
+name: release
+
+# Builds the binaries of a tag and publishes them on its GitHub Release. Three jobs build
+# natively on GitHub-hosted runners for Linux x86-64, Windows x86-64 and macOS arm64, with
+# no cross-compilation (criterion 12.1); a job that only a manual dispatch with the switch
+# starts builds on the self-hosted Intel macOS runner (criterion 12.3). Every job carries
+# the GitHub-only guard (criteria 12.2 and 12.7): from the cutover on nothing is published
+# to Gitea, and no wheel and no source distribution is built (criterion 12.4).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to build and publish (it must exist on the remote)
+        required: true
+        type: string
+      intel_mac:
+        description: Also build on the self-hosted Intel macOS runner, which must be online
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  BINARY: ragflow-claude-mcp
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    if: github.server_url == 'https://github.com'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: macos-latest
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Name the version and the archive
+        id: names
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          case "$TAG" in
+            v*) [ "${TAG#v}" = "$version" ] || { echo "tag $TAG does not name version $version"; exit 1; } ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archive=$BINARY-$version-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: cargo test --locked
+      - name: Build the release binary
+        run: cargo build --release --locked
+      - name: Sign the binary (ad hoc)
+        if: runner.os == 'macOS'
+        run: codesign --sign - "target/release/$BINARY"
+      - name: Pack the archive and its checksum (tar.gz)
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.names.outputs.archive }}
+        run: |
+          mkdir dist
+          tar -czf "dist/$ARCHIVE.tar.gz" -C target/release "$BINARY" -C "$GITHUB_WORKSPACE" LICENSE
+          (cd dist && shasum -a 256 "$ARCHIVE.tar.gz" > "$ARCHIVE.tar.gz.sha256")
+      - name: Pack the archive and its checksum (zip)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          ARCHIVE: ${{ steps.names.outputs.archive }}
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path "target\release\$env:BINARY.exe", LICENSE -DestinationPath "dist\$env:ARCHIVE.zip"
+          $sum = (Get-FileHash "dist\$env:ARCHIVE.zip").Hash.ToLower()
+          [IO.File]::WriteAllText("$PWD\dist\$env:ARCHIVE.zip.sha256", "$sum  $($env:ARCHIVE.zip)`n")
+      - name: Keep the archive for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.archive }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Publish the archives and SHA256SUMS
+    needs: build
+    if: github.server_url == 'https://github.com'
+    permissions:
+      contents: write
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          sparse-checkout: CHANGELOG.md
+      - name: Take the archives of the build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ragflow-claude-mcp-*
+          path: dist
+          merge-multiple: true
+      - name: Assemble SHA256SUMS and check every archive against it
+        shell: bash
+        run: |
+          cat dist/*.sha256 | sort -k 2 > dist/SHA256SUMS
+          rm dist/*.sha256
+          (cd dist && shasum -a 256 -c SHA256SUMS)
+      - name: Publish on the release of the tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          options=()
+          case "$TAG" in *-*) options+=(--prerelease) ;; esac
+          # The release notes are the entry of this version in CHANGELOG.md, when it has one.
+          notes=$(awk -v v="${TAG#v}" '/^## /{ if (found) exit; found = ($2 == v); next } found' CHANGELOG.md)
+          if [ -n "$notes" ]; then options+=(--notes "$notes"); else options+=(--generate-notes); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --verify-tag --title "$TAG" "${options[@]}"
+          fi
+
+  intel-mac:
+    name: Add the Intel macOS archive
+    # Only a manual dispatch with the switch starts it, and no automatic job waits for it
+    # (criterion 12.3). The runner needs git, rustup and the toolchain of rust-toolchain.toml.
+    if: github.event_name == 'workflow_dispatch' && inputs.intel_mac && github.server_url == 'https://github.com'
+    needs: release
+    permissions:
+      contents: write
+    runs-on: [self-hosted, macOS, X64]
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+      - name: Name the version and the archive
+        id: names
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          case "$TAG" in
+            v*) [ "${TAG#v}" = "$version" ] || { echo "tag $TAG does not name version $version"; exit 1; } ;;
+          esac
+          echo "archive=$BINARY-$version-x86_64-apple-darwin" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: cargo test --locked
+      - name: Build the release binary
+        run: cargo build --release --locked
+      - name: Sign the binary (ad hoc)
+        run: codesign --sign - "target/release/$BINARY"
+      - name: Pack the archive and its checksum (tar.gz)
+        shell: bash
+        env:
+          ARCHIVE: ${{ steps.names.outputs.archive }}
+        run: |
+          mkdir dist
+          tar -czf "dist/$ARCHIVE.tar.gz" -C target/release "$BINARY" -C "$GITHUB_WORKSPACE" LICENSE
+          (cd dist && shasum -a 256 "$ARCHIVE.tar.gz" > "$ARCHIVE.tar.gz.sha256")
+      - name: Append the archive and its checksum line to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          ARCHIVE: ${{ steps.names.outputs.archive }}
+        run: |
+          gh release download "$TAG" --pattern SHA256SUMS --dir dist --clobber
+          cat "dist/$ARCHIVE.tar.gz.sha256" >> dist/SHA256SUMS
+          sort -k 2 -o dist/SHA256SUMS dist/SHA256SUMS
+          (cd dist && grep " $ARCHIVE.tar.gz\$" SHA256SUMS | shasum -a 256 -c -)
+          gh release upload "$TAG" "dist/$ARCHIVE.tar.gz" dist/SHA256SUMS --clobber
