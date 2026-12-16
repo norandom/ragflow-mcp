@@ -368,9 +368,15 @@ mod tests {
                 .unwrap()
                 .success()
         );
+        // The path with a folder comes from the system (see `env.rs`).
+        let mixed_case = if cfg!(windows) {
+            PathBuf::from(r"C:\Tools\Claude.CMD")
+        } else {
+            PathBuf::from("/opt/Tools/Claude.CMD")
+        };
         assert!(
             home.env
-                .run(&Invocation::new(r"C:\Tools\Claude.CMD", &["--version"]))
+                .run(&Invocation::new(&mixed_case, &["--version"]))
                 .unwrap()
                 .success()
         );

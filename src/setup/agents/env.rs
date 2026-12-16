@@ -505,12 +505,15 @@ mod tests {
         assert_eq!(bare.timeout, Duration::from_secs(30));
         assert!(bare.envs.is_empty());
         assert_eq!(bare.stdin, None);
-        // The name a script is keyed by.
+        // The name a script is keyed by. The path with a folder comes from the
+        // system: only Windows splits a name at a backslash.
         assert_eq!(bare.program_name(), "claude");
-        assert_eq!(
-            Invocation::new(r"C:\Tools\Claude.CMD", &[]).program_name(),
-            "claude"
-        );
+        let mixed_case = if cfg!(windows) {
+            PathBuf::from(r"C:\Tools\Claude.CMD")
+        } else {
+            PathBuf::from("/opt/Tools/Claude.CMD")
+        };
+        assert_eq!(Invocation::new(&mixed_case, &[]).program_name(), "claude");
         assert_eq!(Invocation::new("/opt/agy", &[]).program_name(), "agy");
     }
 
