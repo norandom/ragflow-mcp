@@ -117,14 +117,17 @@ Then delete the copies of `release.key` that you do not need.
 
 ## 4. Publishing
 
-Until the release workflow of the spec `agent-setup` is in place, a tag `v*`
-publishes unsigned archives and `SHA256SUMS`, as 0.3.0 does.
+Since task 6.1 of the spec `agent-setup`, the release workflow signs the
+assets. Without the secret, or with a key whose public key is not in
+`src/setup/release_keys.rs`, the workflow refuses before anything is
+published: a tag pushed before step 3 above is done creates no release.
+Push a stable tag `vMAJOR.MINOR.PATCH` as before. The job `Sign and
+publish the release` runs in the `release` environment and waits for its
+approval. It then:
 
-From then on, push a stable tag `vMAJOR.MINOR.PATCH` as before. The `publish`
-job waits for the approval of the `release` environment. It then:
-
-1. requires a successful end-to-end run of the install for the commit of the
-   tag;
+1. requires a successful run of the tests of the main branch for the
+   commit of the tag, and a successful end-to-end run of the install when
+   that workflow has run for the commit;
 2. installs `zipsign` 0.3.0, and refuses a signing key whose public key is not
    in `src/setup/release_keys.rs` and a binary built with the throwaway key of
    the tests;

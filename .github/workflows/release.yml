@@ -1,11 +1,18 @@
 name: release
 
-# Builds the binaries of a tag and publishes them on its GitHub Release. Three jobs build
-# natively on GitHub-hosted runners for Linux x86-64, Windows x86-64 and macOS arm64, with
-# no cross-compilation (criterion 12.1); a job that only a manual dispatch with the switch
-# starts builds on the self-hosted Intel macOS runner (criterion 12.3). Every job carries
-# the GitHub-only guard (criteria 12.2 and 12.7): from the cutover on nothing is published
-# to Gitea, and no wheel and no source distribution is built (criterion 12.4).
+# Builds the binaries of a tag and publishes them, signed, on its GitHub Release. Three
+# jobs build natively on GitHub-hosted runners for Linux x86-64, Windows x86-64 and macOS
+# arm64, with no cross-compilation (criterion 12.1); a job that only a manual dispatch with
+# the switch starts builds on the self-hosted Intel macOS runner (criterion 12.3). Every job
+# carries the GitHub-only guard (criteria 12.2 and 12.7): from the cutover on nothing is
+# published to Gitea, and no wheel and no source distribution is built (criterion 12.4).
+#
+# The signing (spec .kiro/specs/agent-setup, task 6.1; RELEASE_SIGNING.md at the root):
+# the publish job and the Intel macOS job run in the release environment, which holds the
+# private key as the secret RAGFLOW_MCP_RELEASE_SIGNING_KEY and can require an approval.
+# scripts/publish-release.ps1 signs each archive in place, renders install.ps1 and
+# install.sh, writes and signs SHA256SUMS, verifies every signature back and uploads the
+# assets, with SHA256SUMS and SHA256SUMS.sig last.
 
 on:
   push:
@@ -101,61 +108,67 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: Publish the archives and SHA256SUMS
+    name: Sign and publish the release
     needs: build
     if: github.server_url == 'https://github.com'
     permissions:
       contents: write
+      actions: read
+    # The private key is a secret of this environment only, which can require an approval.
+    environment: release
     runs-on: ubuntu-22.04
     steps:
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag || github.ref_name }}
-          sparse-checkout: CHANGELOG.md
       - name: Take the archives of the build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ragflow-claude-mcp-*
           path: dist
           merge-multiple: true
-      - name: Assemble SHA256SUMS and check every archive against it
+      - name: Drop the checksum files of the build
         shell: bash
+        # Signing changes every archive: SHA256SUMS is made from the signed files.
+        run: rm dist/*.sha256
+      - name: Install zipsign 0.3.0
+        shell: bash
+        run: cargo install zipsign --version "=0.3.0" --locked --root "$RUNNER_TEMP/zipsign"
+      - name: Pick the notes of the version
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          cat dist/*.sha256 | sort -k 2 > dist/SHA256SUMS
-          rm dist/*.sha256
-          # shasum only warns about a line it cannot read: treat that as a failure, and
-          # require one OK for every archive (a checksum line without its file name slipped
-          # through the first rehearsal).
-          (cd dist && shasum -a 256 -c SHA256SUMS) | tee /tmp/sha256-check.log
-          ! grep -q 'improperly formatted\|FAILED' /tmp/sha256-check.log
-          archives=$(find dist -type f ! -name SHA256SUMS | wc -l)
-          [ "$(grep -c ': OK$' /tmp/sha256-check.log)" -eq "$archives" ]
-      - name: Publish on the release of the tag
-        shell: bash
+          # The release notes are the entry of this version in CHANGELOG.md, when it has one;
+          # an empty file makes GitHub generate them.
+          notes=$(awk -v v="${TAG#v}" '/^## /{ if (found) exit; found = ($2 == v); next } found' CHANGELOG.md)
+          printf '%s\n' "$notes" > "$RUNNER_TEMP/release-notes.md"
+      - name: Sign the assets and publish
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
-        run: |
-          options=()
-          case "$TAG" in *-*) options+=(--prerelease) ;; esac
-          # The release notes are the entry of this version in CHANGELOG.md, when it has one.
-          notes=$(awk -v v="${TAG#v}" '/^## /{ if (found) exit; found = ($2 == v); next } found' CHANGELOG.md)
-          if [ -n "$notes" ]; then options+=(--notes "$notes"); else options+=(--generate-notes); fi
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --verify-tag --title "$TAG" "${options[@]}"
-          fi
+          ZIPSIGN: ${{ runner.temp }}/zipsign/bin/zipsign
+          RAGFLOW_MCP_RELEASE_SIGNING_KEY: ${{ secrets.RAGFLOW_MCP_RELEASE_SIGNING_KEY }}
+        run: >-
+          ./scripts/publish-release.ps1
+          -Tag "$env:TAG" -ArchiveDirectory dist
+          -DraftRevision "$(git rev-parse HEAD)"
+          -NotesFile "$env:RUNNER_TEMP/release-notes.md"
 
   intel-mac:
     name: Add the Intel macOS archive
     # Only a manual dispatch with the switch starts it, and no automatic job waits for it
-    # (criterion 12.3). The runner needs git, rustup and the toolchain of rust-toolchain.toml.
+    # (criterion 12.3). The runner needs git, rustup, the toolchain of rust-toolchain.toml
+    # and pwsh. Its archive is signed the same way and the sums are made again over every
+    # asset of the release, with -AddIntelMac of the publish script.
     if: github.event_name == 'workflow_dispatch' && inputs.intel_mac && github.server_url == 'https://github.com'
     needs: release
     permissions:
       contents: write
+      actions: read
+    environment: release
     runs-on: [self-hosted, macOS, X64]
     steps:
       - name: Check out the tag
@@ -181,26 +194,33 @@ jobs:
         run: cargo build --release --locked
       - name: Sign the binary (ad hoc)
         run: codesign --sign - "target/release/$BINARY"
-      - name: Pack the archive and its checksum (tar.gz)
+      - name: Pack the archive (tar.gz)
         shell: bash
         env:
           ARCHIVE: ${{ steps.names.outputs.archive }}
         run: |
           mkdir dist
           tar -czf "dist/$ARCHIVE.tar.gz" -C target/release "$BINARY" -C "$GITHUB_WORKSPACE" LICENSE
-          (cd dist && shasum -a 256 "$ARCHIVE.tar.gz" > "$ARCHIVE.tar.gz.sha256")
-      - name: Append the archive and its checksum line to the release
+      - name: Install zipsign 0.3.0
+        shell: bash
+        run: cargo install zipsign --version "=0.3.0" --locked --root "$RUNNER_TEMP/zipsign"
+      - name: Take the published assets of the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
-          ARCHIVE: ${{ steps.names.outputs.archive }}
+        # The sums are made again over every asset, so the three signed archives and the
+        # two scripts come down beside the new archive.
         run: |
-          gh release download "$TAG" --pattern SHA256SUMS --dir dist --clobber
-          # A line of an earlier run for this archive goes first.
-          sed "/ $ARCHIVE.tar.gz\$/"'d' dist/SHA256SUMS > dist/sums.new
-          cat "dist/$ARCHIVE.tar.gz.sha256" dist/sums.new | sort -k 2 > dist/SHA256SUMS
-          rm dist/sums.new
-          (cd dist && grep " $ARCHIVE.tar.gz\$" SHA256SUMS | shasum -a 256 -c -) | tee /tmp/intel-check.log
-          [ "$(grep -c ': OK$' /tmp/intel-check.log)" -eq 1 ]
-          gh release upload "$TAG" "dist/$ARCHIVE.tar.gz" dist/SHA256SUMS --clobber
+          gh release download "$TAG" --dir dist --clobber --pattern 'ragflow-claude-mcp-*' --pattern 'install.*' --pattern 'SHA256SUMS*'
+      - name: Sign the archive, make the sums again and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          ZIPSIGN: ${{ runner.temp }}/zipsign/bin/zipsign
+          RAGFLOW_MCP_RELEASE_SIGNING_KEY: ${{ secrets.RAGFLOW_MCP_RELEASE_SIGNING_KEY }}
+        run: >-
+          ./scripts/publish-release.ps1 -AddIntelMac
+          -Tag "$env:TAG" -ArchiveDirectory dist
+          -DraftRevision "$(git rev-parse HEAD)"
