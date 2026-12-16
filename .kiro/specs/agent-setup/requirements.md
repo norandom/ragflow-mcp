@@ -148,9 +148,12 @@ update or a removal.
 #### Acceptance Criteria
 
 1. The installer shall change only its own entry, `ragflow`, and in it only the keys it
-   owns: `command`, `args` where the agent has them, `type` where the agent has it, and the
-   variable `RAGFLOW_CONFIG_PATH` of the environment of the entry. Every other server, key,
-   comment, the whitespace and the order of the keys stay as they are.
+   owns: `command`, `type` and `disabled` where the agent's entry has them, `args`, and the
+   variable `RAGFLOW_CONFIG_PATH` of the environment of the entry. The entry is written as
+   the agent's own command writes it, so that an entry made that way is identical to the
+   planned one; an `args` that the command does not write is removed, because the server
+   takes no argument. Every other server, key, comment, the whitespace and the order of the
+   keys stay as they are.
 2. The new content of a file shall be parsed again before it replaces the file. A file that
    does not parse (JSON, JSONC or TOML) is left alone and named; its agent is skipped; the
    other agents go on.

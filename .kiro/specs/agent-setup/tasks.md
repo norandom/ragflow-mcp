@@ -8,7 +8,7 @@
 > one commit, the push and CI. Scripts are PowerShell; no Python is added.
 
 - [ ] 1. Settle the open points
-- [ ] 1.1 (P) Confirm the configuration format and the check command of each agent
+- [x] 1.1 (P) Confirm the configuration format and the check command of each agent
   - Record in `research.md`, for Claude Desktop, Claude Code, Codex, OpenCode and Antigravity: the configuration file on each operating system, the entry the agent accepts for a server on stdio with an environment variable, the command that shows a registered server, and the output that says it is connected; confirm each against the installed version of the agent or its current documentation
   - Confirm that `ragflow_list_datasets` with no argument is the call of the check: it only reads and needs nothing but the settings
   - Observable: `research.md` has a section per agent with the file, the shape of the entry and the command; a fact that differs from the design is corrected in the design before task 4.2 starts
@@ -100,23 +100,23 @@
   - _Depends: 2.6_
   - _Requirements: 9.2, 9.5_
 - [ ] 4.2 (P) Claude Code
-  - `claude_code.rs`: the detection, the entry in `~/.claude.json` with `type`, `command`, `args` and `env.RAGFLOW_CONFIG_PATH`, the owned keys, the removal, the command `claude mcp get ragflow` read for `Connected`
+  - `claude_code.rs`: the detection, the entry in `~/.claude.json` with `type`, `command`, `args: []` and `env.RAGFLOW_CONFIG_PATH`, the owned keys, the removal, the command `claude mcp get ragflow` read for `Status: ✔ Connected`
   - Observable: a round trip on a file with other servers; an entry with a variable of the user in `env` keeps it; the captured output of `claude mcp get` passes and fails as expected
   - _Depends: 4.1_
   - _Requirements: 4.1, 4.6, 7.4_
 - [ ] 4.3 (P) Claude Desktop
-  - `claude_desktop.rs`: the profile folders of each operating system, the entry in `claude_desktop_config.json` with `command`, `args` and `env.RAGFLOW_CONFIG_PATH`, a missing file created as `{}\n`, several profiles as `SeveralProfiles` until one is chosen, the step left to the user `RestartClaudeDesktop`
+  - `claude_desktop.rs`: the profile folders of each operating system, the entry in `claude_desktop_config.json` with `command` and `env.RAGFLOW_CONFIG_PATH` and no `args`, a missing file created as `{}\n`, several profiles as `SeveralProfiles` until one is chosen, the step left to the user `RestartClaudeDesktop`
   - Observable: a round trip; the profile of the Store on Windows is found; two profiles give the problem and nothing is written
   - _Depends: 4.1_
   - _Requirements: 4.1, 4.6, 7.6_
 - [ ] 4.4 (P) Codex
-  - `codex.rs`: the detection, the table `[mcp_servers.ragflow]` with `command`, `args` and `[mcp_servers.ragflow.env]`, the step left to the user `ApproveInCodex`, the command `codex mcp list --json` parsed in memory
+  - `codex.rs`: the detection, the table `[mcp_servers.ragflow]` with `command` and `[mcp_servers.ragflow.env]` and no `args`, as `codex mcp add` writes it, the step left to the user `ApproveInCodex`, the command `codex mcp list --json` read in memory for a server that is listed, enabled and has the planned command
   - Observable: a round trip on a `config.toml` with comments and other tables; a key of the user in the table stays; the removal leaves the table when a key of the user is in it
   - _Depends: 4.1_
   - _Requirements: 4.1, 4.6, 7.4_
 - [ ] 4.5 (P) OpenCode and Antigravity
-  - `opencode.rs`: the detection, `opencode.json` or `opencode.jsonc` (the one that holds the entry, else `.jsonc` when it exists, else `.json`; an entry in both is `DuplicateEntry`), `mcp.servers.ragflow` with `type: "local"`, `command: [<binary>]` and `environment.RAGFLOW_CONFIG_PATH`, the command `opencode mcp list` read for `connected`
-  - `antigravity.rs`: the detection, the entry in `~/.gemini/config/mcp_config.json` with `command`, `args` and `env`, the command `agy mcp list`
+  - `opencode.rs`: the detection, `opencode.json` or `opencode.jsonc` (the one that holds the entry, else `.jsonc` when it exists, else `.json`; an entry in both is `DuplicateEntry`), `mcp.servers.ragflow` with `type: "local"`, `command: [<binary>]` and `environment.RAGFLOW_CONFIG_PATH`, the command `opencode mcp list` polled up to 30 seconds for `✓ ragflow connected`
+  - `antigravity.rs`: the detection, the entry in `~/.gemini/config/mcp_config.json` with `command`, `disabled: false` and `env.RAGFLOW_CONFIG_PATH` and no `args`, the command `agy mcp list` read for the row `ragflow  stdio  enabled`
   - Observable: round trips; the file JSONC keeps its comments; a duplicate entry is reported and nothing is written
   - _Depends: 4.1_
   - _Requirements: 4.1, 4.6, 7.4_
@@ -223,3 +223,4 @@
 ## Implementation Notes
 
 - 2026-12-16, spec: written from three maps of the code of mmhmem and of this crate; decisions 1 to 5 are the owner's menu of 2026-12-16. The owner approved the spec on 2026-12-16; the tasks start with 1.1.
+- 2026-12-16, task 1.1: the formats were confirmed against the installed versions on the machine of the owner, each in an isolated home or folder (`claude` 2.1.317, `codex` 0.177.4, `opencode` 2.4.4, `agy` 1.5.9) and the profile of the Store package of Claude Desktop; no configuration of an agent was changed. Three corrections to the design, made in the same commit: `codex mcp add` and `agy mcp add` write no `args`, `agy mcp add` writes `disabled: false`, and the entry of Claude Desktop has no `args`, as the README shows; the entries follow the commands, and criterion 4.1 names `disabled` and the rule for `args`. The race of `opencode mcp list` was reproduced, so its check polls. `ragflow_list_datasets` takes no argument. The facts are in `research.md`, section 9.

@@ -310,20 +310,24 @@ Adopted from mmhmem, with the differences named:
 Each agent is a module with `detect`, `plan`, `check_command`, `plan_remove` and
 `pending_steps`, behind the trait `Agent` of `agents/mod.rs`. `DISPLAY_ORDER` is Claude
 Code, Claude Desktop, Codex, OpenCode, Antigravity. Every entry runs `<binary>` without
-arguments, with `RAGFLOW_CONFIG_PATH` set to the settings file. Task 1.1 confirms each
-format against the installed version of the agent before task 4.2 starts.
+arguments, with `RAGFLOW_CONFIG_PATH` set to the settings file. Task 1.1 confirmed each
+format against the installed version of the agent (`research.md`, section 9). Each entry is
+written exactly as the agent's own command writes it, so that an entry made that way is
+identical to the planned one.
 
 | Agent | Detected by | File | The entry | The command of the check | A step left to the user |
 |---|---|---|---|---|---|
-| Claude Code | `claude` on `PATH`, `~/.claude`, or `$CLAUDE_CONFIG_DIR` | `~/.claude.json` | `mcpServers.ragflow`: `type: "stdio"`, `command`, `args: []`, `env.RAGFLOW_CONFIG_PATH` | `claude mcp get ragflow`, read for `Connected` | none |
-| Claude Desktop | the profile folder: `%APPDATA%\Claude` and `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` on Windows, `~/Library/Application Support/Claude` on macOS, `~/.config/Claude` on Linux | `<profile>/claude_desktop_config.json`, created as `{}\n` when missing | `mcpServers.ragflow`: `command`, `args: []`, `env.RAGFLOW_CONFIG_PATH` | none | restart Claude Desktop |
-| Codex | `codex` on `PATH`, `$CODEX_HOME` or `~/.codex` | `<CODEX_HOME or ~/.codex>/config.toml` | `[mcp_servers.ragflow]` with `command` and `args = []`, and `[mcp_servers.ragflow.env]` with `RAGFLOW_CONFIG_PATH` | `codex mcp list --json`, parsed in memory | approve the server in Codex |
-| OpenCode | `opencode` on `PATH`, or `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode` | `opencode.json` or `opencode.jsonc` in that folder: the one that holds the entry, else `.jsonc` when it exists, else `.json`; both holding it is `DuplicateEntry` | `mcp.servers.ragflow`: `type: "local"`, `command: [<binary>]`, `environment.RAGFLOW_CONFIG_PATH` | `opencode mcp list`, read for `connected` | none |
-| Antigravity | `agy` on `PATH`, or `~/.gemini/antigravity-cli`, `antigravity`, `antigravity-ide` | `~/.gemini/config/mcp_config.json`, created as `{}\n` when missing | `mcpServers.ragflow`: `command`, `args: []`, `env.RAGFLOW_CONFIG_PATH` | `agy mcp list` | none |
+| Claude Code | `claude` on `PATH`, `~/.claude`, or `$CLAUDE_CONFIG_DIR` | `~/.claude.json` | `mcpServers.ragflow`: `type: "stdio"`, `command`, `args: []`, `env.RAGFLOW_CONFIG_PATH` | `claude mcp get ragflow`, read for `Status: ✔ Connected` | none |
+| Claude Desktop | the profile folder: `%APPDATA%\Claude` and `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` on Windows, `~/Library/Application Support/Claude` on macOS, `~/.config/Claude` on Linux | `<profile>/claude_desktop_config.json`, created as `{}\n` when missing | `mcpServers.ragflow`: `command`, `env.RAGFLOW_CONFIG_PATH`; no `args`, as the README shows | none | restart Claude Desktop |
+| Codex | `codex` on `PATH`, `$CODEX_HOME` or `~/.codex` | `<CODEX_HOME or ~/.codex>/config.toml` | `[mcp_servers.ragflow]` with `command`, and `[mcp_servers.ragflow.env]` with `RAGFLOW_CONFIG_PATH`; no `args`, as `codex mcp add` writes it | `codex mcp list --json`, read in memory: the server is listed, enabled and has the planned command (it reports no connection) | approve the server in Codex |
+| OpenCode | `opencode` on `PATH`, or `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode` | `opencode.json` or `opencode.jsonc` in that folder: the one that holds the entry, else `.jsonc` when it exists, else `.json`; both holding it is `DuplicateEntry` | `mcp.servers.ragflow`: `type: "local"`, `command: [<binary>]`, `environment.RAGFLOW_CONFIG_PATH` | `opencode mcp list`, polled up to 30 seconds for `✓ ragflow connected` | none |
+| Antigravity | `agy` on `PATH`, or `~/.gemini/antigravity-cli`, `antigravity`, `antigravity-ide` | `~/.gemini/config/mcp_config.json`, created as `{}\n` when missing | `mcpServers.ragflow`: `command`, `disabled: false`, `env.RAGFLOW_CONFIG_PATH`; no `args` | `agy mcp list`, read for the row `ragflow  stdio  enabled` | none |
 
-- The keys the installer owns (criterion 4.1) are `command`, `args`, `type` and
-  `RAGFLOW_CONFIG_PATH` of the environment. They are the `managed_keys` of the record.
-  Another variable in the environment of the entry is the user's and stays.
+- The keys the installer owns (criterion 4.1) are `command`, `type` and `disabled` where
+  the entry has them, `args`, and `RAGFLOW_CONFIG_PATH` of the environment. They are the
+  `managed_keys` of the record. `args` is written as `[]` only for Claude Code, whose
+  command writes it; an `args` found in another entry is removed, because the server takes
+  no argument. Another variable in the environment of the entry is the user's and stays.
 - An existing entry that is identical to the planned one is kept and recorded, with no
   change to the file. Any other is an `Update` with its diff and a backup (criterion 4.6).
   This is also how a missing record is rebuilt (criterion 6.6).
@@ -347,7 +351,9 @@ format against the installed version of the agent before task 4.2 starts.
 3. The outcome of the call, by the text of the answer (criterion 7.3): an answer is `pass`;
    `Configuration Error:` is `fail`; `API Error:` is `pending`, with the note `RAGFlow did
    not answer: <reason>`.
-4. The command of the agent, where it has one (criterion 7.4).
+4. The command of the agent, where it has one (criterion 7.4). For OpenCode the answer
+   is polled until the server shows as connected or 30 seconds pass, because the first
+   answer can come before its background service started the servers.
 5. The result of the agent, `pass`, `pending` or `fail`, with its details: one line per
    agent (criterion 7.5), with the steps left to the user (criterion 7.6).
 

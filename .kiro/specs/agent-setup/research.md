@@ -229,13 +229,50 @@ Five assumptions of the research brief were wrong, and the spec is written witho
 
 ## 8 What the tasks settle
 
+Task 1.1 settled its question on 2026-12-16 (section 9). The others:
+
 | Task | Question |
 |---|---|
-| 1.1 | the file, the entry and the command of each of the five agents, against the installed version or the current documentation; in particular the key `environment` of OpenCode and the file of Antigravity |
 | 1.2 | the versions and the transitive packages of the crates; that the features `client` and `transport-child-process` of `rmcp` pull no `chrono`; which `reqwest` `self_update` needs |
 | 2.2 | the header `Authorization` with an empty key |
 | 6.2 | `tar -xzf` on a signed archive |
 | 9.1 | which commands of the agents a hosted runner can run |
+
+## 9 The agents, confirmed on 2026-12-16 (task 1.1)
+
+Each command ran on the machine of the owner against the installed version, in an
+isolated home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `USERPROFILE` for `agy`) or, for the
+project scope of OpenCode, in a temporary folder. No configuration of an agent was
+changed. The server of the probe was the release binary with a settings file that does
+not exist, which the server accepts until its first tool call.
+
+| Agent and version | What the command writes | The command of the check and its answer |
+|---|---|---|
+| Claude Code 2.1.317 | `claude mcp add -s user ragflow -e RAGFLOW_CONFIG_PATH=<file> -- <binary>` answers `Added stdio MCP server ragflow ... to user config` and writes into `~/.claude.json` the entry `{"type": "stdio", "command": "<binary>", "args": [], "env": {"RAGFLOW_CONFIG_PATH": "<file>"}}`. The file also gains keys of Claude Code itself (`firstStartTime`, `machineID`, `userID`, ...) and a copy under `backups/`. The default scope is `local`, under `projects` of the folder; the entry of the installer is the user scope, at the top level | `claude mcp get ragflow` answers `Scope: User config`, `Status: ✔ Connected`, `Type: stdio`, `Command:`, `Args:` and `Environment:`; it starts the server for the check |
+| Codex 0.177.4 | `codex mcp add ragflow --env RAGFLOW_CONFIG_PATH=<file> -- <binary>` answers `Added global MCP server 'ragflow'` and writes `<CODEX_HOME or ~/.codex>/config.toml` with `[mcp_servers.ragflow]` and `command = "<binary>"`, a blank line, and `[mcp_servers.ragflow.env]` with `RAGFLOW_CONFIG_PATH = "<file>"`. No `args` and no `enabled` are written | `codex mcp list --json` answers an array; the entry has `name`, `enabled: true`, `transport: { type: "stdio", command, args: [], env }`, `startup_timeout_sec`, `tool_timeout_sec` and `auth_status`. It reports no connection. `codex mcp get ragflow` masks the values (`RAGFLOW_CONFIG_PATH=*****`); `codex mcp list --json` does not, so it is read in memory only |
+| OpenCode 2.4.4 | `opencode mcp add ragflow --env RAGFLOW_CONFIG_PATH=<file> -- <binary>` writes the entry into `opencode.json` of the folder (the project scope); with `--global` into `~/.config/opencode/opencode.json` or `opencode.jsonc`. The entry is `{"type": "local", "command": ["<binary>"], "environment": {"RAGFLOW_CONFIG_PATH": "<file>"}}`. There is no subcommand to remove a server | `opencode mcp list` printed `No MCP servers configured` on the first call and `✓ ragflow        connected` six seconds later: the commands of OpenCode 2.x talk to a background service that starts the servers after the first answer. The check polls until the server shows as connected or 30 seconds pass, and the handshake stays the primary proof |
+| Antigravity 1.5.9 | `agy mcp add --type stdio --env RAGFLOW_CONFIG_PATH=<file> ragflow <binary>` answers `Added MCP server "ragflow" (stdio)` and writes `~/.gemini/config/mcp_config.json` with the entry `{"command": "<binary>", "disabled": false, "env": {"RAGFLOW_CONFIG_PATH": "<file>"}}`. No `args`. `agy mcp remove ragflow` leaves `{"mcpServers": {}}` | `agy mcp list` answers a table `NAME TYPE STATUS COMMAND/URL` with the row `ragflow  stdio  enabled  <binary>`, or `No MCP servers configured.`. It reports no connection |
+| Claude Desktop | no command. On this machine Claude Desktop is the package of the Store: its profile is `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude` and holds `claude_desktop_config.json`; `%APPDATA%\Claude` does not exist. The entry is the one of the README: `command` and `env`, no `args` | none; restarting Claude Desktop is a step left to the user |
+
+Corrections to the design, made in the same commit as this section:
+
+1. The entries follow the commands. `args` is written only for Claude Code, whose command
+   writes it; `codex mcp add` and `agy mcp add` write none. An `args` found elsewhere is
+   removed, because the server takes no argument. Criterion 4.1 names this.
+2. The entry of Antigravity has `disabled: false`, as its command writes it.
+3. The entry of Claude Desktop has no `args`, as the README shows.
+4. The check of OpenCode polls `opencode mcp list`; the check of Codex reads that the
+   server is listed, enabled and has the planned command.
+5. Claude Code keeps its own copy of `~/.claude.json` under `backups/` before it writes.
+   The backups of the installer stay in their own folder.
+
+`ragflow_list_datasets` takes no argument: `list_datasets(&self)` has no parameters and
+sends only `GET /api/v1/datasets`.
+
+Side effects of OpenCode to keep in mind: its background service was running before the
+probe and after it, and it holds the handle of the folder of the probe, so an empty folder
+stays under the temporary directory until that instance unloads. The installer must not
+wait for the output of a command of OpenCode to close.
 
 ## References
 
