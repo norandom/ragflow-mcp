@@ -343,6 +343,7 @@ identical to the planned one.
   change to the file. Any other is an `Update` with its diff and a backup (criterion 4.6).
   This is also how a missing record is rebuilt (criterion 6.6).
 - Removal works from the entries of the record. In TOML only the owned keys are removed,
+- The diff of `~/.claude.json` is not shown on the review screen, as in mmhmem: the file holds the history and the other servers of the user, and the summary names the change. Criterion 5.4 names the settings file as its one exception; this is the second, and it was told to the owner.
   and the table stays when a key of the user is in it. In JSON the entry `ragflow` is
   removed, with the parents the installer created (`missing_parents`).
 - Several profiles of Claude Desktop give `AgentProblem::SeveralProfiles` until one is

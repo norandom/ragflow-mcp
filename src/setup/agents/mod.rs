@@ -45,6 +45,7 @@ mod env;
 mod problem;
 
 // One module per agent, in the order of `DISPLAY_ORDER` (tasks 4.2 to 4.5).
+pub mod claude_code;
 pub mod codex;
 
 pub use env::{
