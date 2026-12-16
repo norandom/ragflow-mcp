@@ -92,7 +92,7 @@ jobs:
           New-Item -ItemType Directory dist | Out-Null
           Compress-Archive -Path "target\release\$env:BINARY.exe", LICENSE -DestinationPath "dist\$env:ARCHIVE.zip"
           $sum = (Get-FileHash "dist\$env:ARCHIVE.zip").Hash.ToLower()
-          [IO.File]::WriteAllText("$PWD\dist\$env:ARCHIVE.zip.sha256", "$sum  $($env:ARCHIVE.zip)`n")
+          [IO.File]::WriteAllText("$PWD\dist\$env:ARCHIVE.zip.sha256", "$sum  ${env:ARCHIVE}.zip`n")
       - name: Keep the archive for the release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,7 +124,13 @@ jobs:
         run: |
           cat dist/*.sha256 | sort -k 2 > dist/SHA256SUMS
           rm dist/*.sha256
-          (cd dist && shasum -a 256 -c SHA256SUMS)
+          # shasum only warns about a line it cannot read: treat that as a failure, and
+          # require one OK for every archive (a checksum line without its file name slipped
+          # through the first rehearsal).
+          (cd dist && shasum -a 256 -c SHA256SUMS) | tee /tmp/sha256-check.log
+          ! grep -q 'improperly formatted\|FAILED' /tmp/sha256-check.log
+          archives=$(find dist -type f ! -name SHA256SUMS | wc -l)
+          [ "$(grep -c ': OK$' /tmp/sha256-check.log)" -eq "$archives" ]
       - name: Publish on the release of the tag
         shell: bash
         env:
@@ -191,7 +197,10 @@ jobs:
           ARCHIVE: ${{ steps.names.outputs.archive }}
         run: |
           gh release download "$TAG" --pattern SHA256SUMS --dir dist --clobber
-          cat "dist/$ARCHIVE.tar.gz.sha256" >> dist/SHA256SUMS
-          sort -k 2 -o dist/SHA256SUMS dist/SHA256SUMS
-          (cd dist && grep " $ARCHIVE.tar.gz\$" SHA256SUMS | shasum -a 256 -c -)
+          # A line of an earlier run for this archive goes first.
+          sed "/ $ARCHIVE.tar.gz\$/"'d' dist/SHA256SUMS > dist/sums.new
+          cat "dist/$ARCHIVE.tar.gz.sha256" dist/sums.new | sort -k 2 > dist/SHA256SUMS
+          rm dist/sums.new
+          (cd dist && grep " $ARCHIVE.tar.gz\$" SHA256SUMS | shasum -a 256 -c -) | tee /tmp/intel-check.log
+          [ "$(grep -c ': OK$' /tmp/intel-check.log)" -eq 1 ]
           gh release upload "$TAG" "dist/$ARCHIVE.tar.gz" dist/SHA256SUMS --clobber
