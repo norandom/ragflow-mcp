@@ -6,6 +6,8 @@
 //! modules are filled in task by task; this root only declares them.
 //!
 //! - [`agents`]: the trait of the agents, their environment and their problems.
+//! - [`check`]: the functional check over MCP: its tools, its steps, their outcomes and its note.
+//! - [`check_session`]: the session over MCP, started as the entry of an agent says.
 //! - [`dirs`]: the folders of the user and of the agents, and the fixed places of the installer.
 //! - [`download_line`]: the one-line progress indicator of a download, on stderr.
 //! - [`edit`]: the editing of configuration files, comment-preserving.
@@ -34,6 +36,8 @@
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
 
 pub mod agents;
+pub mod check;
+pub mod check_session;
 pub mod dirs;
 pub mod download_line;
 pub mod edit;
