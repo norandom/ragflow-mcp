@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 - unreleased
+## 0.3.0 - 2026-12-16
 
 The server is rewritten in Rust and ships as one binary for Linux x86-64,
 Windows x86-64 and macOS with Apple silicon; the binary for macOS with
