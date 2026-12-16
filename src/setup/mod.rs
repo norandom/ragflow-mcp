@@ -5,6 +5,9 @@
 //! a test of the model for query deepening, and an update from a signed release. The
 //! modules are filled in task by task; this root only declares them.
 //!
+//! - [`agents`]: the trait of the agents, their environment and their problems.
+//! - [`dirs`]: the folders of the user and of the agents, and the fixed places of the installer.
+//! - [`download_line`]: the one-line progress indicator of a download, on stderr.
 //! - [`edit`]: the editing of configuration files, comment-preserving.
 //! - [`fsx`]: the atomic write, the backup and the files for the owner only.
 //! - [`model_check`]: the test of the model of query deepening, one small call.
@@ -29,6 +32,8 @@
 //! - [`update_check`]: the notice of an update, looked up once in 24 hours.
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
 
+pub mod agents;
+pub mod dirs;
 pub mod download_line;
 pub mod edit;
 pub mod fsx;
