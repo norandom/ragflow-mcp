@@ -234,7 +234,9 @@ GitHub on `httpmock`).
   message of criterion 2.5, in the style of `RAGFLOW_BASE_URL`.
 - `src/deepening/llm.rs`: `endpoint` takes the API base from the setting and falls back to
   `API_BASE_OF`. The key of the provider is required only without the setting; with it and
-  without a key the client is built with an empty key. The rule of the model name
+  without a key the client is built with an empty key, and the request carries
+  `Authorization: Bearer` with nothing after the word (settled in task 2.2,
+  `research.md`, section 5). The rule of the model name
   (Requirement 7 of the spec `rust-rewrite`) and the headers of OpenRouter stay.
 - Without the setting nothing changes: the tests of the rewrite spec stay as they are
   (criterion 12.5).

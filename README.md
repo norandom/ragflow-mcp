@@ -205,6 +205,18 @@ For OpenRouter, use:
 
 These are additions to the RAGFlow settings, not replacement files. `PROVIDER` is compared with `openai` and `openrouter` ignoring case. The name in `DSPY_MODEL` goes to OpenRouter as written and to OpenAI without a leading `openai/`. `OPENROUTER_SITE_URL` and `OPENROUTER_SITE_NAME` are optional attribution settings. Restart the MCP server after changing configuration.
 
+For any other OpenAI-compatible endpoint, for example a local model, set `LLM_BASE_URL` to its API base, without `/chat/completions`:
+
+```json
+{
+  "PROVIDER": "openai",
+  "DSPY_MODEL": "mistral-small-2603",
+  "LLM_BASE_URL": "http://127.0.0.1:11434/v1"
+}
+```
+
+While `LLM_BASE_URL` is set, every call of query deepening goes to that address, whichever provider `PROVIDER` names, and the key of the provider (`OPENAI_API_KEY` or `OPENROUTER_API_KEY`) is needed only when the endpoint asks for one. The value must start with `http://` or `https://`. Without `LLM_BASE_URL`, `openai` and `openrouter` use their own addresses and need their key.
+
 Each level costs more. Every provider call sends the query and the passages of a search to the provider, and every pass sends a new search to RAGFlow. Your RAGFlow key goes to RAGFlow only. A tool call has a budget of 60 seconds for all of its searches and provider calls.
 
 | `deepening_level` | Provider calls | Searches to RAGFlow | Result |

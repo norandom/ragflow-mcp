@@ -200,9 +200,15 @@ Not adopted: `insta` (the tests assert the rendered text), `assert_fs` (the test
 - The name: `OPENAI_BASE_URL` misleads when the provider is OpenRouter or a local model;
   `DSPY_API_BASE` names a library that is gone; `LLM_BASE_URL` matches
   `RAGFLOW_BASE_URL`, which is also a base without the path of the API.
-- To settle in task 2.2: what `async-openai` sends as `Authorization` when the key is
-  empty. The test asserts that the call succeeds against the fake provider and does not
-  assert the header.
+- Settled in task 2.2, with the fake provider: `OpenAIConfig` always adds an
+  `Authorization` header of `Bearer {key}`, so with an empty key the request carries
+  `Authorization: Bearer` and nothing after the word. A server that needs no key ignores
+  the header; one that needs a key refuses it, as it should. The test asserts the header as
+  it arrives. Omitting the header would need a `Config` of the crate's own, which names the
+  type of the key of `secrecy`, a dependency the design does not allow.
+- `OpenAIConfig::new()` reads four variables of the process (`OPENAI_BASE_URL`,
+  `OPENAI_API_KEY`, `OPENAI_ORG_ID`, `OPENAI_PROJECT_ID`). The provider sets all four from
+  the settings right after, so the environment of the process reaches no request.
 
 ## 6 The release signing with zipsign
 
@@ -258,7 +264,6 @@ Task 1.1 settled its question on 2026-12-16 (section 9), and task 1.2 its three 
 
 | Task | Question |
 |---|---|
-| 2.2 | the header `Authorization` with an empty key |
 | 6.2 | `tar -xzf` on a signed archive on Linux and macOS (settled for Windows in task 1.3) |
 | 9.1 | which commands of the agents a hosted runner can run |
 

@@ -101,6 +101,10 @@ pub struct ProviderConfig {
     pub site_url: Option<String>,
     /// `OPENROUTER_SITE_NAME`.
     pub site_name: Option<String>,
+    /// `LLM_BASE_URL`: the API base of an OpenAI-compatible endpoint of the user's own,
+    /// without a trailing `/` (criterion 2.3 of the spec `agent-setup`). `None` uses the
+    /// base of the provider.
+    pub api_base: Option<String>,
 }
 
 /// The settings file as it was found.
@@ -180,6 +184,20 @@ fn read_setting(
     }
 }
 
+/// `LLM_BASE_URL` as the provider uses it: `None` when the setting is not set or empty,
+/// else the value without its trailing `/`. The value must name an HTTP endpoint.
+fn api_base_of(value: Option<String>) -> Result<Option<String>, ToolError> {
+    let Some(value) = value.filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    if !value.starts_with("http://") && !value.starts_with("https://") {
+        return Err(configuration(
+            "LLM_BASE_URL must start with http:// or https://",
+        ));
+    }
+    Ok(Some(value.strip_suffix('/').unwrap_or(&value).to_owned()))
+}
+
 impl Settings {
     fn resolve(
         source: &dyn SettingsSource,
@@ -237,6 +255,7 @@ impl Settings {
         let openrouter_api_key = read("OPENROUTER_API_KEY")?;
         let site_url = read("OPENROUTER_SITE_URL")?;
         let site_name = read("OPENROUTER_SITE_NAME")?;
+        let api_base = api_base_of(read("LLM_BASE_URL")?)?;
         let any_deepening_setting = [
             &provider,
             &model,
@@ -244,6 +263,7 @@ impl Settings {
             &openrouter_api_key,
             &site_url,
             &site_name,
+            &api_base,
         ]
         .into_iter()
         .any(Option::is_some);
@@ -256,6 +276,7 @@ impl Settings {
             openrouter_api_key: openrouter_api_key.map(SecretString::new),
             site_url,
             site_name,
+            api_base,
         });
 
         Ok(Self {
@@ -633,6 +654,93 @@ mod tests {
                 ])
             ),
             "Configuration Error: RAGFLOW_BASE_URL in config.json must be a string"
+        );
+    }
+
+    #[test]
+    fn the_api_base_is_read_like_the_other_deepening_settings() {
+        let pairs = [
+            (
+                "RAGFLOW_BASE_URL",
+                Value::String("http://ragflow.internal".to_owned()),
+            ),
+            (
+                "RAGFLOW_API_KEY",
+                Value::String("ragflow-ragflow-ragflow".to_owned()),
+            ),
+            (
+                "LLM_BASE_URL",
+                Value::String("http://127.0.0.1:11434/v1/".to_owned()),
+            ),
+        ];
+        let api_base = |settings: &Settings| {
+            settings
+                .deepening
+                .as_ref()
+                .and_then(|deepening| deepening.api_base.clone())
+        };
+        assert_eq!(
+            api_base(&load_ok(&[], file(&pairs))),
+            Some("http://127.0.0.1:11434/v1".to_owned()),
+            "from the file, without the trailing slash"
+        );
+        assert_eq!(
+            api_base(&load_ok(
+                &[("LLM_BASE_URL", "https://llm.example/api/v1")],
+                file(&pairs)
+            )),
+            Some("https://llm.example/api/v1".to_owned()),
+            "the environment wins"
+        );
+        assert_eq!(
+            api_base(&load_ok(&[("LLM_BASE_URL", "")], file(&pairs))),
+            None,
+            "a variable that is set to empty makes the setting unset"
+        );
+        assert_eq!(
+            api_base(&load_ok(&VALID, SettingsFile::Missing)),
+            None,
+            "unset"
+        );
+        let mut variables = VALID.to_vec();
+        variables.push(("LLM_BASE_URL", "http://127.0.0.1:11434/v1"));
+        assert!(
+            load_ok(&variables, SettingsFile::Missing)
+                .deepening
+                .is_some(),
+            "the setting alone turns deepening on"
+        );
+    }
+
+    #[test]
+    fn an_api_base_without_http_fails_with_its_text() {
+        let mut variables = VALID.to_vec();
+        variables.push(("LLM_BASE_URL", "127.0.0.1:11434/v1"));
+        assert_eq!(
+            load_err(&variables, SettingsFile::Missing),
+            "Configuration Error: LLM_BASE_URL must start with http:// or https://"
+        );
+        for value in ["http://127.0.0.1:11434/v1", "https://llm.example/v1"] {
+            let mut variables = VALID.to_vec();
+            variables.push(("LLM_BASE_URL", value));
+            assert!(load(&variables, SettingsFile::Missing).is_ok(), "{value}");
+        }
+        assert_eq!(
+            load_err(
+                &[],
+                file(&[
+                    (
+                        "RAGFLOW_BASE_URL",
+                        Value::String("http://ragflow.internal".to_owned()),
+                    ),
+                    (
+                        "RAGFLOW_API_KEY",
+                        Value::String("ragflow-ragflow-ragflow".to_owned()),
+                    ),
+                    ("LLM_BASE_URL", Value::Number(11434.into())),
+                ])
+            ),
+            "Configuration Error: LLM_BASE_URL in config.json must be a string"
         );
     }
 

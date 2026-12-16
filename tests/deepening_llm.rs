@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use fake_provider::common::Reply;
 use fake_provider::{FakeProvider, Step};
-use ragflow_claude_mcp::config::{ProviderConfig, SecretString, SettingsSource};
+use ragflow_claude_mcp::config::{ProviderConfig, SecretString, SettingsSource, load_settings};
 use ragflow_claude_mcp::deepening::Prompt;
 use ragflow_claude_mcp::deepening::llm::{LlmProvider, ProviderConfigurationError, ProviderSlot};
 use ragflow_claude_mcp::deepening::{Provider, ProviderError};
@@ -74,6 +74,7 @@ fn settings(
         openrouter_api_key: Some(SecretString::new(OPENROUTER_KEY.to_owned())),
         site_url: site_url.map(ToOwned::to_owned),
         site_name: site_name.map(ToOwned::to_owned),
+        api_base: None,
     }
 }
 
@@ -683,5 +684,89 @@ fn reads_the_provider_from_the_settings() {
             .model(),
         "acme/llama-3",
         "the name as the setting holds it"
+    );
+}
+
+#[tokio::test]
+async fn sends_the_call_to_the_api_base_of_the_setting_without_a_key() {
+    let fake = FakeProvider::start();
+    fake.set_answer(r#"{"refinement_needed": false}"#);
+    let mut own = settings("Acme", "mistral-small-2603", None, None);
+    own.api_base = Some(fake.base_url());
+    own.openai_api_key = None;
+    own.openrouter_api_key = None;
+
+    let provider = LlmProvider::new(&own).expect("configured");
+    let answer = provider
+        .complete_json(&prompt(), Deadline::now() + LATER)
+        .await
+        .expect("an answer");
+
+    assert_eq!(answer, json!({"refinement_needed": false}));
+    let requests = fake.requests();
+    assert_eq!(requests.len(), 1, "one chat-completion request per call");
+    assert_eq!(requests[0].path, "/v1/chat/completions");
+    // Without a key the client is built with an empty one: the header carries the word only.
+    assert_eq!(requests[0].header("authorization"), Some("Bearer"));
+    assert_eq!(
+        requests[0].body_json().expect("a JSON body")["model"],
+        "mistral-small-2603",
+        "the name as the setting holds it"
+    );
+}
+
+#[tokio::test]
+async fn sends_the_key_and_the_headers_of_the_provider_to_the_api_base_of_the_setting() {
+    let fake = FakeProvider::start();
+    fake.set_answer(r#"{"refinement_needed": true}"#);
+    let mut own = settings(
+        "openrouter",
+        "mistral-small-2603",
+        Some("https://site.example"),
+        Some("Site"),
+    );
+    own.api_base = Some(fake.base_url());
+
+    LlmProvider::new(&own)
+        .expect("configured")
+        .complete_json(&prompt(), Deadline::now() + LATER)
+        .await
+        .expect("an answer");
+
+    let requests = fake.requests();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].path, "/v1/chat/completions");
+    assert_eq!(
+        requests[0].header("authorization"),
+        Some(format!("Bearer {OPENROUTER_KEY}").as_str())
+    );
+    assert_eq!(
+        requests[0].header("http-referer"),
+        Some("https://site.example")
+    );
+    assert_eq!(requests[0].header("x-title"), Some("Site"));
+}
+
+#[test]
+fn reads_the_api_base_from_the_settings_and_an_empty_value_as_unset() {
+    let set = load_settings(&*source(&[("LLM_BASE_URL", "http://127.0.0.1:11434/v1/")]))
+        .expect("valid settings");
+    assert_eq!(
+        set.deepening
+            .as_ref()
+            .and_then(|deepening| deepening.api_base.as_deref()),
+        Some("http://127.0.0.1:11434/v1"),
+        "the setting alone turns deepening on, without its trailing slash"
+    );
+    let empty = load_settings(&*source(&[("LLM_BASE_URL", "")])).expect("valid settings");
+    assert!(
+        empty.deepening.is_none(),
+        "a variable that is set to empty is no deepening setting"
+    );
+    let refused = load_settings(&*source(&[("LLM_BASE_URL", "llm.internal:11434/v1")]))
+        .expect_err("a base without http");
+    assert_eq!(
+        refused.tool_text(),
+        "Configuration Error: LLM_BASE_URL must start with http:// or https://"
     );
 }

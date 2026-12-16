@@ -83,10 +83,14 @@ struct Endpoint {
 /// requirements gives them. `PROVIDER` is compared ignoring case, as criterion 7.13 says, and
 /// an empty key counts as a missing one, as in v0.2.1.
 ///
+/// While `LLM_BASE_URL` is set, every call goes to that API base, whichever provider
+/// `PROVIDER` names, and the key of the provider is optional (criterion 2.3 of the spec
+/// `agent-setup`): without a key the client is built with an empty one.
+///
 /// # Errors
 ///
-/// - [`ProviderConfigurationError`] with the message of Table 7 for a missing key or for a
-///   provider that is neither `openai` nor `openrouter`.
+/// - [`ProviderConfigurationError`] with the message of Table 7 for a missing key or, without
+///   `LLM_BASE_URL`, for a provider that is neither `openai` nor `openrouter`.
 /// - [`ProviderConfigurationError`] when the key or a header value has a character that
 ///   cannot go into a request header.
 fn endpoint(config: Option<&ProviderConfig>) -> Result<Endpoint, ProviderConfigurationError> {
@@ -94,10 +98,12 @@ fn endpoint(config: Option<&ProviderConfig>) -> Result<Endpoint, ProviderConfigu
         || OPENAI.to_owned(),
         |config| config.provider.to_lowercase(),
     );
-    let Some((_, api_base)) = API_BASE_OF.iter().find(|(name, _)| *name == provider) else {
-        return Err(ProviderConfigurationError(format!(
-            "Unknown provider '{provider}'. Supported providers: 'openai', 'openrouter'"
-        )));
+    let api_base_setting = config
+        .and_then(|config| config.api_base.as_deref())
+        .filter(|api_base| !api_base.is_empty());
+    let api_base = match api_base_setting {
+        Some(api_base) => api_base.to_owned(),
+        None => api_base_of_provider(&provider)?,
     };
     let key_setting = KEY_OF
         .iter()
@@ -108,13 +114,16 @@ fn endpoint(config: Option<&ProviderConfig>) -> Result<Endpoint, ProviderConfigu
         (OPENROUTER, Some(config)) => config.openrouter_api_key.as_ref().map(|key| key.expose()),
         _ => None,
     }
-    .filter(|key| !key.is_empty())
-    .ok_or_else(|| {
-        ProviderConfigurationError(format!(
-            "{key_setting} must be set when PROVIDER is '{provider}'"
-        ))
-    })?
-    .to_owned();
+    .filter(|key| !key.is_empty());
+    let key = match (api_base_setting, key) {
+        (_, Some(key)) => key.to_owned(),
+        (Some(_), None) => String::new(),
+        (None, None) => {
+            return Err(ProviderConfigurationError(format!(
+                "{key_setting} must be set when PROVIDER is '{provider}'"
+            )));
+        }
+    };
     sendable(key_setting, &format!("Bearer {key}"))?;
     let mut headers = Vec::new();
     if provider == OPENROUTER
@@ -131,10 +140,24 @@ fn endpoint(config: Option<&ProviderConfig>) -> Result<Endpoint, ProviderConfigu
         headers.push((SITE_TITLE_HEADER, site_title));
     }
     Ok(Endpoint {
-        api_base: (*api_base).to_owned(),
+        api_base,
         key,
         headers,
     })
+}
+
+/// The API base of the provider of Table 7, or the message of the table for a provider it
+/// does not know.
+fn api_base_of_provider(provider: &str) -> Result<String, ProviderConfigurationError> {
+    API_BASE_OF
+        .iter()
+        .find(|(name, _)| *name == provider)
+        .map(|(_, api_base)| (*api_base).to_owned())
+        .ok_or_else(|| {
+            ProviderConfigurationError(format!(
+                "Unknown provider '{provider}'. Supported providers: 'openai', 'openrouter'"
+            ))
+        })
 }
 
 /// The model name as the provider gets it (criterion 7.13): OpenRouter as written, OpenAI
@@ -442,7 +465,55 @@ mod tests {
             openrouter_api_key: Some(SecretString::new("sk-or-v1-0123456789".to_owned())),
             site_url: None,
             site_name: None,
+            api_base: None,
         }
+    }
+
+    #[test]
+    fn the_api_base_of_the_setting_replaces_the_base_of_the_provider() {
+        let mut own = configuration("openai");
+        own.api_base = Some("http://127.0.0.1:11434/v1".to_owned());
+        assert_eq!(
+            endpoint(Some(&own)).expect("valid"),
+            Endpoint {
+                api_base: "http://127.0.0.1:11434/v1".to_owned(),
+                key: "sk-openai-0123456789".to_owned(),
+                headers: Vec::new(),
+            }
+        );
+        own.openai_api_key = None;
+        assert_eq!(
+            endpoint(Some(&own)).expect("no key needed").key,
+            "",
+            "without a key the client is built with an empty one"
+        );
+        own.api_base = Some(String::new());
+        assert_eq!(
+            endpoint(Some(&own)),
+            Err(ProviderConfigurationError(
+                "OPENAI_API_KEY must be set when PROVIDER is 'openai'".to_owned()
+            )),
+            "an empty setting is no setting"
+        );
+    }
+
+    #[test]
+    fn with_the_api_base_of_the_setting_the_provider_may_be_any_name() {
+        let mut own = configuration("Acme");
+        own.api_base = Some("http://llm.internal/v1".to_owned());
+        own.openai_api_key = None;
+        own.openrouter_api_key = None;
+        assert_eq!(
+            endpoint(Some(&own)).expect("any provider name").api_base,
+            "http://llm.internal/v1"
+        );
+        own.api_base = None;
+        assert_eq!(
+            endpoint(Some(&own)),
+            Err(ProviderConfigurationError(
+                "Unknown provider 'acme'. Supported providers: 'openai', 'openrouter'".to_owned()
+            ))
+        );
     }
 
     #[test]
