@@ -11,17 +11,13 @@ one for every further request of the route.
 | `retrieval_rerank_failed.json` | the answer of the owner's instance to a reranked retrieval whose rerank model has a base URL without a protocol |
 | `captured_2026-12-15.json` | the answers of the owner's instance to the four routes that the port uses, with IDs, names and text replaced |
 
-The tests of the Rust port replay a set through the fake RAGFlow of `tests/fake_ragflow.rs`,
-and `record_tool_text.py` in `../v0.2.1/` replays a set with the replies of a case in place
-of those of the set; its cases named `captured-shape` run against the captured set.
+The tests of the Rust port replay a set through the fake RAGFlow of `tests/fake_ragflow.rs`. The
+cases named `captured-shape` in `../v0.2.1/` run against the captured set.
 
-`make_captured_set.py` makes the captured set and the rerank failure from a capture of
-`rerank_diagnose.py` (task 1.6 of the rust-rewrite spec), which stays outside the
-repository. To make them again, or to check that they equal what the capture gives:
-
-    uv run --locked python tests/fixtures/ragflow/make_captured_set.py <capture.json> [--check]
-
-Its docstring lists what is replaced and what is kept. A field of the capture without a
-rule stops it, so a capture of another shape is read before any of it is written. When
-reranking is taken up again, a reranked answer becomes a fixture the same way, with rules
-for its fields.
+`captured_2026-12-15.json` and `retrieval_rerank_failed.json` were made from a capture of the
+owner's instance with two scripts of the time, `rerank_diagnose.py` for the capture and
+`make_captured_set.py` for the set. Both were removed with the Python implementation on
+2026-12-16 and are in the history of the repository up to commit `e458cb4`; the capture
+itself stays outside the repository. A field of the capture without a rule stopped the
+making, so a capture of another shape is read before any of it is written. When reranking is
+taken up again, a reranked answer becomes a fixture the same way, with rules for its fields.

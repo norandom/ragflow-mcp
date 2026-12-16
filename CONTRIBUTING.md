@@ -8,17 +8,18 @@ repository; do not create feature or release branches for routine work.
 ```sh
 git switch main
 git pull --ff-only origin main
-uv sync --locked --extra dev
+rustup toolchain install
 ```
 
-Use Python 3.12 or newer. Keep functions focused, use type hints where they help,
-and update the README when user-facing behavior changes.
+Keep functions focused, follow the patterns of the surrounding code, and update
+the README when user-facing behavior changes.
 
 Before committing, run the tests and the checks relevant to your change:
 
 ```sh
-uv run --locked pytest
-uv build
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
 git diff --check
 ```
 
@@ -38,7 +39,7 @@ git push origin main
 ```
 
 Review hosted test and security results after pushing. Tag releases from the
-validated `main` commit. The tag triggers the release test/build workflow.
+validated `main` commit.
 Routine Dependabot version PRs are disabled; apply dependency refreshes directly
 on `main`. Security updates can still open temporary branches. Incorporate the
 fixes, then close superseded requests and remove their branches.

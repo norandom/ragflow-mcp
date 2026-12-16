@@ -14,24 +14,25 @@ I built this for my own R&D. Try it on a dataset whose contents you know before 
 You need:
 
 - A reachable RAGFlow instance with an API key and at least one parsed, indexed document.
-- Git, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Python 3.12 or newer. The quickstart uses Python 3.12, which is tested in CI.
+- Git and [Rust](https://rustup.rs/). `rust-toolchain.toml` pins the toolchain; no Python is needed.
 - Claude Desktop, Codex CLI, Antigravity CLI (`agy`), or another client that can launch a local stdio MCP server.
 
 This project connects to an existing RAGFlow installation. It does not install RAGFlow or upload and index your documents.
 
-The MCP process runs on your computer. Queries go to your RAGFlow instance; retrieved content returns to your AI client and may be sent to that client's model provider. Optional DSPy deepening also sends queries and result summaries to the provider you configure below. Check those data paths before using sensitive documents.
+The MCP process runs on your computer. Queries go to your RAGFlow instance; retrieved content returns to your AI client and may be sent to that client's model provider. Optional query deepening also sends queries and result summaries to the provider you configure below. Check those data paths before using sensitive documents.
 
 ## Install and configure
 
-Run these commands in a terminal, including PowerShell on Windows:
+The server is one binary. Until a release ships binaries, build it from a checkout. Run these commands in a terminal, including PowerShell on Windows:
 
 ```sh
-git clone --branch v0.2.1 https://github.com/norandom/ragflow-claude-desktop-local-mcp.git
+git clone https://github.com/norandom/ragflow-claude-desktop-local-mcp.git
 cd ragflow-claude-desktop-local-mcp
-uv sync --locked --python 3.12
+rustup toolchain install
+cargo build --release --locked
 ```
 
-This checks out the release tag and installs its locked dependencies. A detached-HEAD message is normal for a release checkout.
+`rustup toolchain install` reads `rust-toolchain.toml` and installs the pinned toolchain. The binary is `target/release/ragflow-claude-mcp` (`ragflow-claude-mcp.exe` on Windows). In the examples below, `/absolute/path/to/ragflow-claude-desktop-local-mcp` stands for the directory you cloned.
 
 Create `config.json` in the cloned directory with these two entries:
 
@@ -48,7 +49,7 @@ Environment variables override values in the file. `RAGFLOW_CONFIG_PATH` selects
 
 ## Connect your client
 
-Choose one client below. Replace `/absolute/path/to/ragflow-claude-desktop-local-mcp` with the directory you cloned. On Windows, `C:/Users/you/Source/ragflow-claude-desktop-local-mcp` works in these examples. Quote paths containing spaces.
+Choose one client below. Each entry names the binary and points `RAGFLOW_CONFIG_PATH` at your `config.json`, so the server finds it wherever the client starts it. On Windows, `C:/Users/you/Source/ragflow-claude-desktop-local-mcp` works in these examples. Quote paths containing spaces.
 
 The client starts the server on demand over stdio. You do not need to start a web server or open a local port.
 
@@ -60,27 +61,23 @@ Open Settings, then Developer, then Edit Config. Add the `ragflow` entry to the 
 {
   "mcpServers": {
     "ragflow": {
-      "command": "uv",
-      "args": [
-        "run",
-        "--locked",
-        "--directory",
-        "/absolute/path/to/ragflow-claude-desktop-local-mcp",
-        "ragflow-claude-mcp"
-      ]
+      "command": "/absolute/path/to/ragflow-claude-desktop-local-mcp/target/release/ragflow-claude-mcp",
+      "env": {
+        "RAGFLOW_CONFIG_PATH": "/absolute/path/to/ragflow-claude-desktop-local-mcp/config.json"
+      }
     }
   }
 }
 ```
 
-Fully quit and reopen Claude Desktop. If it cannot find `uv`, replace `command` with its full executable path. Find it with `Get-Command uv` in PowerShell or `command -v uv` on macOS/Linux. See the [local MCP setup guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers) for client configuration and logs.
+Fully quit and reopen Claude Desktop. If it cannot start the server, check that `command` holds the full path of the binary (`ragflow-claude-mcp.exe` on Windows). See the [local MCP setup guide](https://modelcontextprotocol.io/docs/develop/connect-local-servers) for client configuration and logs.
 
 ### Codex CLI
 
 Register the local command:
 
 ```sh
-codex mcp add ragflow -- uv run --locked --directory "/absolute/path/to/ragflow-claude-desktop-local-mcp" ragflow-claude-mcp
+codex mcp add ragflow --env "RAGFLOW_CONFIG_PATH=/absolute/path/to/ragflow-claude-desktop-local-mcp/config.json" -- /absolute/path/to/ragflow-claude-desktop-local-mcp/target/release/ragflow-claude-mcp
 codex mcp get ragflow
 ```
 
@@ -88,28 +85,30 @@ Start a new `codex` session and use `/mcp` to check the connection. Codex stores
 
 ```toml
 [mcp_servers.ragflow]
-command = "uv"
-args = ["run", "--locked", "--directory", "/absolute/path/to/ragflow-claude-desktop-local-mcp", "ragflow-claude-mcp"]
+command = "/absolute/path/to/ragflow-claude-desktop-local-mcp/target/release/ragflow-claude-mcp"
+
+[mcp_servers.ragflow.env]
+RAGFLOW_CONFIG_PATH = "/absolute/path/to/ragflow-claude-desktop-local-mcp/config.json"
 ```
 
-To use a config file outside the checkout, add `--env "RAGFLOW_CONFIG_PATH=/absolute/path/to/config.json"` before the `--` in the registration command. See [OpenAI's MCP documentation](https://developers.openai.com/codex/mcp) for client settings.
+To use a config file outside the checkout, point `RAGFLOW_CONFIG_PATH` at it. The `--env` option belongs before the `--`. See [OpenAI's MCP documentation](https://developers.openai.com/codex/mcp) for client settings.
 
 ### Antigravity CLI (`agy`)
 
 Register the same stdio command:
 
 ```sh
-agy mcp add --type stdio ragflow uv run --locked --directory "/absolute/path/to/ragflow-claude-desktop-local-mcp" ragflow-claude-mcp
+agy mcp add --type stdio --env "RAGFLOW_CONFIG_PATH=/absolute/path/to/ragflow-claude-desktop-local-mcp/config.json" ragflow /absolute/path/to/ragflow-claude-desktop-local-mcp/target/release/ragflow-claude-mcp
 agy mcp list
 ```
 
 Start a new `agy` session and open `/mcp` to check the server. If it is disabled, run `agy mcp enable ragflow`.
 
-For a config file outside the checkout, put `--env "RAGFLOW_CONFIG_PATH=/absolute/path/to/config.json"` before `ragflow` in the registration command. The `agy mcp add` options belong before the server name; the arguments after `uv` belong to uv. See [Antigravity's MCP documentation](https://antigravity.google/docs/mcp?tab=cli) for details.
+To use a config file outside the checkout, point `RAGFLOW_CONFIG_PATH` at it. The options of `agy mcp add` belong before the server name `ragflow`; what follows the name is the command of the server. See [Antigravity's MCP documentation](https://antigravity.google/docs/mcp?tab=cli) for details.
 
 ### Other MCP clients
 
-Use `uv` as the command and the same argument list shown for Claude Desktop. This server exposes stdio, not an HTTP MCP endpoint: do not enter your RAGFlow URL as an MCP server URL.
+Use the binary as the command and the same `RAGFLOW_CONFIG_PATH` as above. This server exposes stdio, not an HTTP MCP endpoint: do not enter your RAGFlow URL as an MCP server URL.
 
 ## Verify your first retrieval
 
@@ -203,32 +202,31 @@ If RAGFlow is behind Cloudflare Access, add both `CF_ACCESS_CLIENT_ID` and `CF_A
 
 | Symptom | Check next |
 | --- | --- |
-| Client cannot start the server | Run `uv sync --locked --python 3.12` in the checkout. Verify the absolute checkout path and that the client can find `uv`. |
+| Client cannot start the server | Check that `command` holds the full path of the binary and that the file exists. After an update, build again with `cargo build --release --locked`. |
 | Server waits silently in a terminal | It speaks MCP over stdio. Let your client launch it; this is not an interactive shell or HTTP server. |
-| Missing configuration | Confirm `config.json` is in the checkout, or set an absolute `RAGFLOW_CONFIG_PATH`. Check environment overrides. |
+| Missing configuration | Confirm that `RAGFLOW_CONFIG_PATH` points at your `config.json`, or that the file is in the working directory of the server. Check environment overrides. |
 | Connection error or 401 | Check the RAGFlow base URL, network access, and API key. The base URL must include `http://` or `https://`. |
 | Cloudflare 403 | Check both Access service-token values and the application's Access policy. |
 | Dataset not found | Call `ragflow_list_datasets`, then copy an exact name or use its ID. |
 | Empty or irrelevant results | Check that documents are indexed. Try a known phrase and a lower `similarity_threshold`; inspect the selected dataset/document. |
 | Deepening has no effect | Check the provider key and response metadata. Ordinary retrieval can still succeed when deepening fails. |
 
-For a startup check outside your client:
+For a startup check outside your client, run the binary from the checkout, where it reads `config.json` (`.\target\release\ragflow-claude-mcp.exe` on Windows):
 
 ```sh
-uv run --locked --directory "/absolute/path/to/ragflow-claude-desktop-local-mcp" ragflow-claude-mcp
+cd /absolute/path/to/ragflow-claude-desktop-local-mcp
+./target/release/ragflow-claude-mcp
 ```
 
 Errors go to stderr. A running process waiting for MCP input is expected; stop it with Ctrl+C. Review logs before sharing them: queries, document excerpts, and configuration details can be sensitive.
 
 ## Limits and security
 
-DSPy depends on DiskCache 5.6.3, which has an unresolved pickle-deserialization advisory, [GHSA-w8v5-vhqr-4h9v](https://github.com/advisories/GHSA-w8v5-vhqr-4h9v). DSPy enables disk caching by default. Keep its cache directory private to the account running this server; do not share or import caches from untrusted sources. No patched DiskCache release was listed during the v0.2.1 audit.
-
-The v0.2.1 local test run passed 28 tests with 49% coverage. Those checks use mocks; they do not certify your RAGFlow version, document relevance, or model-provider setup. See [CHANGELOG.md](CHANGELOG.md) for the maintenance changes and audit findings.
+The test suite runs against fakes of RAGFlow and of the model provider. It does not certify your RAGFlow version, document relevance, or model-provider setup. See [CHANGELOG.md](CHANGELOG.md) for the maintenance changes and audit findings.
 
 ## Update or remove
 
-To update a release checkout, fetch tags, check out the desired tag, run `uv sync --locked --python 3.12`, then restart your client. Keep your private `config.json`. To roll back, check out the previous tag and sync again; dependency security fixes may be lost on rollback.
+To update a checkout, run `git pull --ff-only origin main`, build again with `cargo build --release --locked`, then restart your client. Keep your private `config.json`. To roll back, check out the previous commit and build again.
 
 To disconnect, remove the `ragflow` entry from Claude Desktop, run `codex mcp remove ragflow`, or run `agy mcp remove ragflow`. Restart the client. Removing the client entry does not delete your RAGFlow data.
 
@@ -237,10 +235,11 @@ To disconnect, remove the `ragflow` entry from Claude Desktop, run `codex mcp re
 ```sh
 git switch main
 git pull --ff-only origin main
-uv sync --locked --extra dev
-uv run --locked pytest
-uv run --locked pytest --cov=src/ragflow_claude_mcp --cov-report=term-missing
-uv build
+rustup toolchain install
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo build --release --locked
 ```
 
-The release workflow runs the tests and builds packages with uv on Python 3.12. The `.dagger` module is available for separate container-based checks. Maintainers work directly on `main` and keep no long-lived feature branches. Use SSH-signed commits as described in [CONTRIBUTING.md](CONTRIBUTING.md) and [COMMIT_SIGNING.md](COMMIT_SIGNING.md).
+CI runs the same checks on Linux, Windows and macOS. Maintainers work directly on `main` and keep no long-lived feature branches. Use SSH-signed commits as described in [CONTRIBUTING.md](CONTRIBUTING.md) and [COMMIT_SIGNING.md](COMMIT_SIGNING.md).

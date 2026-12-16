@@ -1,6 +1,0 @@
-{
-  "name": "ci",
-  "engineVersion": "v0.20.8",
-  "sdk": "python",
-  "source": ".dagger"
-}

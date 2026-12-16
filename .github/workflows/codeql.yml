@@ -29,7 +29,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-        - language: python
+        - language: rust
           build-mode: none
 
     steps:
@@ -53,27 +53,8 @@ jobs:
             - "**/*.md"
             - "**/test/**"
             - "**/tests/**"
-            - "**/__pycache__/**"
-          # Enable dataflow analysis with extended depth
-          query-filters:
-            - exclude:
-                id: py/unused-import
-        # Increase analysis depth for better dataflow tracking
         ram: 8192
         threads: 4
-
-    - name: Set up Python
-      if: matrix.language == 'python'
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: '3.12'
-
-    - name: Install Python dependencies
-      if: matrix.language == 'python'
-      run: |
-        python -m pip install --upgrade pip
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-        if [ -f pyproject.toml ]; then pip install -e .; fi
 
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@793b778da9c9275a0f276522b27cb5fc14bba279 # v4

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Remove the Python implementation and its tooling. The server is the Rust binary
+  `ragflow-claude-mcp`; until a release ships binaries, build it from a checkout.
+  The Python test and release jobs, the Bandit workflow, the Dagger module and the
+  recorders of the fixtures are removed with it. The fixtures stay, and CodeQL
+  now analyzes the Rust sources.
+
 ## 0.2.1 - 2026-10-25
 
 - Refresh the dependency lock: aiohttp 3.14.5, MCP 1.30.0, certifi

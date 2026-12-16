@@ -1,16 +1,3 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-.coverage
-coverage.xml
-htmlcov/
-
-# Virtual environments
-.venv/
 config.json
 
 # Documentation and project files
@@ -19,3 +6,6 @@ CLAUDE.md
 
 # Rust build output
 /target/
+
+# Local artifacts of earlier releases
+dist/

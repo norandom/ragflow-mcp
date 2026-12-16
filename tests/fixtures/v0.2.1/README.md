@@ -19,13 +19,11 @@ the owner's instance (`../ragflow/captured_2026-12-15.json`).
 | `sdk_input_validation.json` | the calls that the SDK of v0.2.1 rejects before the tool runs | `record_tool_text.py` |
 | `config/` | the configuration files that the error cases about settings read | |
 
-To record again, from the repository root at commit `ed6c753`:
+The recorders were removed with the Python implementation on 2026-12-16. They are in the
+history of the repository up to commit `e458cb4`, and they run only against the code of
+commit `ed6c753` (`v0.2.1`), from its checkout:
 
-    uv run --locked python tests/fixtures/v0.2.1/record_not_found_messages.py
-    uv run --locked python tests/fixtures/v0.2.1/record_validation_vectors.py
-    uv run --locked python tests/fixtures/v0.2.1/record_document_match.py
-    uv run --locked python tests/fixtures/v0.2.1/record_deepening_inputs.py
-    uv run --locked python tests/fixtures/v0.2.1/record_tool_text.py
+    git show e458cb4:tests/fixtures/v0.2.1/record_tool_text.py
 
 `validation.json` gives the answer the Rust server must give. It differs from the output
 of v0.2.1 only where Requirement 8 of the rust-rewrite spec approves a change: a query
