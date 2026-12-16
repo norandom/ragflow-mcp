@@ -17,17 +17,23 @@ use rmcp::{
 };
 use serde_json::{Map, Value, json};
 
+use crate::config::{SettingsSource, load_settings};
 use crate::deepening::llm::ProviderSlot;
+use crate::error::ToolError;
 use crate::mcp::tools::TOOL_NAMES;
 use crate::ragflow::RagflowClient;
 
 /// The name of the server, as `initialize` reports it (criterion 1.3).
 pub const SERVER_NAME: &str = "ragflow-mcp";
 
-/// What the handlers of the tools share (design, `mcp`): the RAGFlow client with its
-/// dataset cache, the provider of query deepening, and the chat session of each dataset.
+/// What the handlers of the tools share (design, `mcp`): where the settings come from,
+/// the RAGFlow client that the first tool call builds from them, the provider of query
+/// deepening, and the chat session of each dataset.
 pub struct SharedState {
-    client: RagflowClient,
+    settings: Arc<dyn SettingsSource + Send + Sync>,
+    /// The client of the first call that could build it (criterion 2.11): `None` until
+    /// then, and again after a call that failed to build it.
+    client: Mutex<Option<Arc<RagflowClient>>>,
     provider: ProviderSlot,
     /// The chat session of each dataset, by dataset ID. Nothing in the server adds a
     /// session, as in v0.2.1, whose two session tools read a map that stays empty (design,
@@ -36,15 +42,58 @@ pub struct SharedState {
 }
 
 impl SharedState {
-    /// The state of a server whose client talks to RAGFlow and whose deepening takes its
-    /// provider from `provider`.
+    /// The state of a server that reads its settings from `settings`: for the client,
+    /// on the first tool call (criterion 2.11), and for the provider of query deepening,
+    /// on the first deepened call (criterion 7.18). Nothing is read before
+    /// [`SharedState::client`] or the provider slot is asked.
     #[must_use]
-    pub fn new(client: RagflowClient, provider: ProviderSlot) -> Self {
+    pub fn new(settings: Arc<dyn SettingsSource + Send + Sync>) -> Self {
+        Self::with_provider(Arc::clone(&settings), ProviderSlot::new(settings))
+    }
+
+    /// [`Self::new`] with a `provider` of the caller's choosing: a test sends the
+    /// provider of the slot to its fake.
+    #[must_use]
+    pub fn with_provider(
+        settings: Arc<dyn SettingsSource + Send + Sync>,
+        provider: ProviderSlot,
+    ) -> Self {
         Self {
-            client,
+            settings,
+            client: Mutex::new(None),
             provider,
             sessions: Mutex::new(BTreeMap::new()),
         }
+    }
+
+    /// The client, built from the settings by the first call that needs it and kept
+    /// from then on, for every tool alike (criterion 2.11). Nothing is kept when the
+    /// build fails, so the next call reads the settings again.
+    ///
+    /// # Errors
+    ///
+    /// - The error of [`load_settings`]: [`ToolError::Configuration`] with the text of
+    ///   criteria 2.3 to 2.5 or 2.7 to 2.9.
+    /// - The error of [`RagflowClient::new`]: [`ToolError::Api`] with
+    ///   `Unexpected API error: {detail}`, for a key that cannot go into a header
+    ///   (criterion 8.17).
+    pub(super) fn client(&self) -> Result<Arc<RagflowClient>, ToolError> {
+        let mut slot = self
+            .client
+            .lock()
+            .expect("the lock of the client is not poisoned");
+        if let Some(client) = slot.as_ref() {
+            return Ok(Arc::clone(client));
+        }
+        let settings = load_settings(self.settings.as_ref())?;
+        let client = Arc::new(RagflowClient::new(
+            &settings.base_url,
+            settings.api_key.expose(),
+            settings.cf_access.as_ref(),
+        )?);
+        tracing::info!("RAGFlow client initialized successfully");
+        *slot = Some(Arc::clone(&client));
+        Ok(client)
     }
 
     /// The same state with a chat session for the dataset. For a test: nothing in the

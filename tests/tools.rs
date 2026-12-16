@@ -3,7 +3,9 @@
 //! the approved changes 8.9 and 8.24), and `tools/call` against the fakes (task 4.2): the
 //! calls of v0.2.1 that `record_tool_text.py` recorded are replayed, with the answers
 //! they gave and the requests they made, and the rules of the handlers that a replay
-//! does not reach.
+//! does not reach. Since task 4.3 the client is the one that the first tool call builds
+//! from the settings: the scenarios of v0.2.1 on the settings run through the session,
+//! and the errors at that boundary too.
 
 #[path = "fake_provider.rs"]
 mod fake_provider;
@@ -12,18 +14,18 @@ mod fake_ragflow;
 #[path = "session.rs"]
 mod session;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fake_provider::FakeProvider;
 use fake_ragflow::common::Reply;
 use fake_ragflow::{FakeRagflow, Instance};
-use ragflow_claude_mcp::config::SettingsSource;
 use ragflow_claude_mcp::deepening::llm::ProviderSlot;
 use ragflow_claude_mcp::mcp::SharedState;
-use ragflow_claude_mcp::ragflow::RagflowClient;
-use rmcp::model::{CallToolRequestParams, PaginatedRequestParams};
+use rmcp::model::PaginatedRequestParams;
 use serde_json::{Map, Value, json};
+
+use session::{MemorySettings, call, call_json};
 
 /// The key of RAGFlow the client of a state sends; the fake does not ask for it.
 const KEY: &str = "test-key-0123456789";
@@ -236,69 +238,38 @@ async fn a_cursor_in_tools_list_changes_nothing_as_in_v0_2_1() {
     );
 }
 
-/// Settings in memory for the provider of a deepening.
-struct MemorySource {
-    variables: Vec<(&'static str, &'static str)>,
+/// A settings file for a test, in the scratch directory of the integration tests and
+/// removed when it is dropped.
+struct SettingsFile {
+    path: PathBuf,
 }
 
-impl SettingsSource for MemorySource {
-    fn env(&self, key: &str) -> Option<String> {
-        self.variables
+impl SettingsFile {
+    /// A JSON object with the entries given.
+    fn write(name: &str, entries: &[(&str, &str)]) -> Self {
+        let object: Map<String, Value> = entries
             .iter()
-            .find(|(name, _)| *name == key)
-            .map(|(_, value)| (*value).to_owned())
+            .map(|(key, value)| ((*key).to_owned(), json!(value)))
+            .collect();
+        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("settings-{name}.json"));
+        std::fs::write(
+            &path,
+            serde_json::to_vec(&object).expect("the settings serialize"),
+        )
+        .expect("the settings file is written");
+        Self { path }
     }
 
-    fn file_path(&self) -> PathBuf {
-        PathBuf::from("tests/fixtures/no-such-directory/config.json")
-    }
-}
-
-/// The arguments of a call as the client sends them.
-fn arguments(value: Value) -> Map<String, Value> {
-    value
-        .as_object()
-        .cloned()
-        .expect("the arguments are an object")
-}
-
-/// Calls the tool with the arguments, or without any, and gives its one text item.
-///
-/// A failed call is content too, which the SDK does not flag: v0.2.1 answers so, and
-/// the port answers the same (Table 2).
-async fn call(
-    session: &session::Session,
-    tool: &str,
-    arguments: Option<Map<String, Value>>,
-) -> String {
-    let request = match arguments {
-        Some(arguments) => CallToolRequestParams::new(tool.to_owned()).with_arguments(arguments),
-        None => CallToolRequestParams::new(tool.to_owned()),
-    };
-    let result = session
-        .client()
-        .call_tool(request)
-        .await
-        .unwrap_or_else(|error| panic!("{tool}: the SDK answered {error:?}"));
-    assert_ne!(
-        result.is_error,
-        Some(true),
-        "{tool}: a failed call is content, as v0.2.1 answers it"
-    );
-    let mut texts: Vec<String> = result
-        .content
-        .iter()
-        .filter_map(|block| block.as_text().map(|text| text.text.clone()))
-        .collect();
-    match texts.len() {
-        1 => texts.remove(0),
-        count => panic!("{tool}: {count} content items, one is due"),
+    /// Where the file is.
+    fn path(&self) -> &Path {
+        &self.path
     }
 }
 
-/// [`call`] with the arguments of a JSON object.
-async fn call_json(session: &session::Session, tool: &str, arguments: Value) -> String {
-    call(session, tool, Some(self::arguments(arguments))).await
+impl Drop for SettingsFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 /// The response set a recorded case names in `ragflow.responses`.
@@ -816,15 +787,14 @@ async fn a_retrieval_at_level_one_runs_the_deepening_and_reports_it() {
     let ragflow = FakeRagflow::start();
     let provider = FakeProvider::start();
     provider.set_answer(ENOUGH);
-    let settings = Arc::new(MemorySource {
-        variables: vec![
-            ("RAGFLOW_BASE_URL", "http://ragflow.internal:9380"),
-            ("RAGFLOW_API_KEY", KEY),
-            ("OPENAI_API_KEY", OPENAI_KEY),
-        ],
-    });
-    let state = SharedState::new(
-        RagflowClient::new(&ragflow.base_url(), KEY, None).expect("the client is built"),
+    let settings = Arc::new(
+        MemorySettings::new()
+            .with("RAGFLOW_BASE_URL", &ragflow.base_url())
+            .with("RAGFLOW_API_KEY", KEY)
+            .with("OPENAI_API_KEY", OPENAI_KEY),
+    );
+    let state = SharedState::with_provider(
+        settings.clone(),
         ProviderSlot::with_api_base(settings, &provider.base_url()),
     );
     let session = session::open(Arc::new(state)).await;
@@ -917,4 +887,370 @@ async fn the_session_tools_list_and_end_the_sessions_of_the_state() {
         ragflow.requests().is_empty(),
         "the session tools do not reach RAGFlow"
     );
+}
+
+/// The IDs of the datasets of an answer that is the listing of the demo instance.
+fn datasets_of(text: &str) -> Vec<String> {
+    let result: Value = serde_json::from_str(text).expect("the answer is JSON");
+    assert_eq!(result["code"], 0, "{text}");
+    result["data"]
+        .as_array()
+        .expect("the data of the listing")
+        .iter()
+        .filter_map(|dataset| dataset["id"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The two datasets of the demo instance of the fake.
+const DEMO_DATASETS: [&str; 2] = ["ds1", "ds2"];
+/// The configuration error of criteria 2.7.
+const MISSING: &str = "Configuration Error: RAGFLOW_BASE_URL and RAGFLOW_API_KEY must be set in config.json or environment variables";
+
+#[tokio::test]
+async fn an_environment_variable_wins_over_the_settings_file() {
+    // Scenario 19 of v0.2.1.
+    let ragflow = FakeRagflow::start();
+    ragflow.require_bearer("environment-key-0123456789");
+    let file = SettingsFile::write(
+        "environment-wins",
+        &[
+            ("RAGFLOW_BASE_URL", "http://127.0.0.1:9/"),
+            ("RAGFLOW_API_KEY", "file-key-0123456789"),
+        ],
+    );
+    let settings = Arc::new(
+        MemorySettings::new()
+            .in_file(file.path())
+            .with("RAGFLOW_BASE_URL", ragflow.base_url().as_str())
+            .with("RAGFLOW_API_KEY", "environment-key-0123456789")
+            .with("CF_ACCESS_CLIENT_ID", "access-id")
+            .with("CF_ACCESS_CLIENT_SECRET", "access-secret"),
+    );
+    let session = session::open(Arc::new(SharedState::new(settings))).await;
+
+    assert_eq!(
+        datasets_of(&call(&session, "ragflow_list_datasets", None).await),
+        DEMO_DATASETS,
+        "the fake, which asks for the key of the environment, is reached at the URL of the environment"
+    );
+    assert_eq!(ragflow.requests().len(), 1);
+    assert_eq!(
+        ragflow.requests()[0].header("cf-access-client-id"),
+        Some("access-id"),
+        "the Cloudflare Access token of the settings goes with the request (criterion 2.12)"
+    );
+    assert_eq!(
+        ragflow.requests()[0].header("cf-access-client-secret"),
+        Some("access-secret")
+    );
+}
+
+#[tokio::test]
+async fn the_settings_file_gives_what_the_environment_does_not() {
+    // Scenario 20 of v0.2.1.
+    let ragflow = FakeRagflow::start();
+    ragflow.require_bearer("file-key-0123456789");
+    let file = SettingsFile::write(
+        "file-values",
+        &[
+            ("RAGFLOW_BASE_URL", ragflow.base_url().as_str()),
+            ("RAGFLOW_API_KEY", "file-key-0123456789"),
+        ],
+    );
+    let session = session::open(Arc::new(SharedState::new(Arc::new(
+        MemorySettings::new().in_file(file.path()),
+    ))))
+    .await;
+    assert_eq!(
+        datasets_of(&call(&session, "ragflow_list_datasets", None).await),
+        DEMO_DATASETS,
+        "the URL and the key come from the file"
+    );
+    assert_eq!(
+        ragflow.requests()[0].header("cf-access-client-id"),
+        None,
+        "and no Cloudflare Access header goes without a token (criterion 2.12)"
+    );
+
+    // A variable that is set wins over the file even when it is empty (criterion 2.6).
+    let session = session::open(Arc::new(SharedState::new(Arc::new(
+        MemorySettings::new()
+            .in_file(file.path())
+            .with("RAGFLOW_API_KEY", ""),
+    ))))
+    .await;
+    assert_eq!(call(&session, "ragflow_list_datasets", None).await, MISSING);
+    assert_eq!(
+        ragflow.requests().len(),
+        1,
+        "nothing reached the fake for the second server"
+    );
+}
+
+#[tokio::test]
+async fn without_settings_every_tool_answers_the_configuration_error() {
+    // Scenario 21 of v0.2.1, and criterion 2.11: every tool takes the client before it
+    // looks at an argument, the session tools included.
+    let ragflow = FakeRagflow::start();
+    let session = session::open(Arc::new(SharedState::new(Arc::new(MemorySettings::new())))).await;
+
+    let calls = [
+        ("ragflow_list_datasets", json!({})),
+        ("ragflow_list_documents", json!({})),
+        (
+            "ragflow_get_chunks",
+            json!({"dataset_id": "ds1", "document_id": "doc1"}),
+        ),
+        ("ragflow_list_sessions", json!({})),
+        ("ragflow_reset_session", json!({"dataset_id": "ds1"})),
+        (
+            "ragflow_retrieval",
+            json!({"dataset_ids": ["ds1"], "query": "a query"}),
+        ),
+        (
+            "ragflow_retrieval_by_name",
+            json!({"dataset_names": ["Demo KB"], "query": "a query"}),
+        ),
+        (
+            "ragflow_list_documents_by_name",
+            json!({"dataset_name": "Demo KB"}),
+        ),
+        // The configuration comes before the validation of an argument.
+        ("ragflow_list_documents", json!({"dataset_id": "bad id"})),
+        (
+            "ragflow_get_chunks",
+            json!({"dataset_id": "ds1", "document_id": "bad id"}),
+        ),
+        ("ragflow_reset_session", json!({"dataset_id": "bad id"})),
+        (
+            "ragflow_retrieval",
+            json!({"dataset_ids": ["bad id"], "query": "a query"}),
+        ),
+        (
+            "ragflow_retrieval_by_name",
+            json!({"dataset_names": [""], "query": "a query"}),
+        ),
+        (
+            "ragflow_list_documents_by_name",
+            json!({"dataset_name": ""}),
+        ),
+    ];
+    for (tool, arguments) in calls {
+        assert_eq!(
+            call_json(&session, tool, arguments).await,
+            MISSING,
+            "{tool}"
+        );
+    }
+
+    assert!(ragflow.requests().is_empty());
+}
+
+#[tokio::test]
+async fn one_client_is_kept_and_the_settings_are_read_once() {
+    // Scenario 22 of v0.2.1.
+    let ragflow = FakeRagflow::start();
+    let settings = Arc::new(
+        MemorySettings::new()
+            .with("RAGFLOW_BASE_URL", ragflow.base_url().as_str())
+            .with("RAGFLOW_API_KEY", KEY),
+    );
+    let session = session::open(Arc::new(SharedState::new(settings.clone()))).await;
+    session
+        .client()
+        .list_all_tools()
+        .await
+        .expect("tools/list answered");
+    assert!(
+        ragflow.requests().is_empty(),
+        "initialize and tools/list reach nothing"
+    );
+    assert_eq!(settings.reads(), 0, "and read nothing");
+
+    let ask = json!({"dataset_names": ["Demo KB"], "query": "a query"});
+    call_json(&session, "ragflow_retrieval_by_name", ask.clone()).await;
+    assert_eq!(
+        ragflow.requests().len(),
+        2,
+        "the listing that resolves the name, then the retrieval"
+    );
+    call_json(&session, "ragflow_retrieval_by_name", ask).await;
+    assert_eq!(
+        ragflow.requests().len(),
+        3,
+        "the second call finds the name in the cache of the same client"
+    );
+    assert_eq!(call(&session, "ragflow_list_sessions", None).await, "{}");
+    assert_eq!(
+        settings.reads(),
+        1,
+        "the settings were read once, for the client of the first call"
+    );
+}
+
+#[tokio::test]
+async fn a_client_that_cannot_be_built_is_tried_again_on_the_next_call() {
+    let ragflow = FakeRagflow::start();
+    let settings = Arc::new(
+        MemorySettings::new()
+            .with("RAGFLOW_BASE_URL", ragflow.base_url().as_str())
+            .with("RAGFLOW_API_KEY", "short"),
+    );
+    let session = session::open(Arc::new(SharedState::new(settings.clone()))).await;
+
+    assert_eq!(
+        call(&session, "ragflow_list_datasets", None).await,
+        "Configuration Error: RAGFLOW_API_KEY appears to be invalid (too short)"
+    );
+    // The settings pass and the client cannot be built: a key with a control character
+    // (criterion 8.17).
+    settings.set("RAGFLOW_API_KEY", "a\nkey-0123456789");
+    let text = call(&session, "ragflow_list_datasets", None).await;
+    assert!(
+        text.starts_with("API Error: Unexpected API error: "),
+        "{text}"
+    );
+    assert!(
+        ragflow.requests().is_empty(),
+        "nothing reached the fake while the client could not be built"
+    );
+
+    settings.set("RAGFLOW_API_KEY", KEY);
+    assert_eq!(
+        datasets_of(&call(&session, "ragflow_list_datasets", None).await),
+        DEMO_DATASETS,
+        "the next call builds the client from the settings as they are then"
+    );
+    assert_eq!(settings.reads(), 3, "one read for each of the three calls");
+
+    // The client stays from then on, whatever the settings say.
+    settings.set("RAGFLOW_BASE_URL", "http://127.0.0.1:9/");
+    settings.set("RAGFLOW_API_KEY", "");
+    assert_eq!(
+        datasets_of(&call(&session, "ragflow_list_datasets", None).await),
+        DEMO_DATASETS
+    );
+    assert_eq!(settings.reads(), 3);
+}
+
+#[tokio::test]
+async fn nothing_reaches_ragflow_before_the_first_tool_call() {
+    // Criterion 2.13.
+    let ragflow = FakeRagflow::start();
+    let settings = Arc::new(
+        MemorySettings::new()
+            .with("RAGFLOW_BASE_URL", ragflow.base_url().as_str())
+            .with("RAGFLOW_API_KEY", KEY),
+    );
+    let session = session::open(Arc::new(SharedState::new(settings.clone()))).await;
+
+    let tools = session
+        .client()
+        .list_all_tools()
+        .await
+        .expect("tools/list answered");
+    assert_eq!(tools.len(), 8);
+    assert!(ragflow.requests().is_empty(), "nothing reached the fake");
+    assert_eq!(settings.reads(), 0, "and nothing was read");
+
+    // The first call builds the client before it looks at the argument, as the dispatcher
+    // of v0.2.1 does, and an argument that fails validation still sends nothing.
+    assert_eq!(
+        call_json(
+            &session,
+            "ragflow_list_documents",
+            json!({"dataset_id": "bad id"})
+        )
+        .await,
+        "Validation Error: Dataset ID contains invalid characters"
+    );
+    assert_eq!(settings.reads(), 1);
+    assert!(ragflow.requests().is_empty());
+}
+
+#[tokio::test]
+async fn the_configuration_errors_of_v0_2_1_are_answered_as_text() {
+    // The calls of v0.2.1 that end in a configuration error, with the settings they ran
+    // with; each is tried again on the next call, with the same answer.
+    const CALLS: [(&str, &str); 2] = [
+        (
+            "error_configuration",
+            include_str!("fixtures/v0.2.1/error_configuration.json"),
+        ),
+        (
+            "error_other",
+            include_str!("fixtures/v0.2.1/error_other.json"),
+        ),
+    ];
+    let ragflow = FakeRagflow::start();
+    for (file, calls) in CALLS {
+        let cases: Vec<Value> =
+            serde_json::from_str(calls).unwrap_or_else(|_| panic!("{file}: the recording is JSON"));
+        for case in &cases {
+            let name = case["name"].as_str().expect("a case has a name");
+            let recorded = case["text"].as_str().expect("the tool text");
+            // What the port answers, and whether only the start of it is fixed: the
+            // message of the JSON parser of the port follows (approved change 8.18).
+            let (expected, is_prefix) = match name {
+                "no-settings" | "url-without-a-scheme" | "key-too-short" => {
+                    (recorded.to_owned(), false)
+                }
+                "file-is-not-json" => (
+                    "Configuration Error: Invalid JSON in tests/fixtures/v0.2.1/config/broken.json: "
+                        .to_owned(),
+                    true,
+                ),
+                "file-is-not-an-object" => {
+                    ("Configuration Error: config.json must contain a JSON object".to_owned(), false)
+                }
+                "url-is-not-text" => (
+                    "Configuration Error: RAGFLOW_BASE_URL in tests/fixtures/v0.2.1/config/url_number.json must be a string"
+                        .to_owned(),
+                    false,
+                ),
+                "key-is-not-text" => (
+                    "Configuration Error: RAGFLOW_API_KEY in tests/fixtures/v0.2.1/config/key_number.json must be a string"
+                        .to_owned(),
+                    false,
+                ),
+                other => panic!("{other}: a case the test does not know"),
+            };
+
+            let mut settings = MemorySettings::new();
+            if let Some(environment) = case["setup"]["env"].as_object() {
+                for (key, value) in environment {
+                    settings =
+                        settings.with(key, value.as_str().expect("a value of the environment"));
+                }
+            }
+            if let Some(file) = case["setup"]["config_file"].as_str() {
+                settings = settings.in_file(file);
+            }
+            let session = session::open(Arc::new(SharedState::new(Arc::new(settings)))).await;
+
+            let text = call(&session, "ragflow_list_datasets", None).await;
+            if is_prefix {
+                assert!(text.starts_with(&expected), "{name}: {text}");
+                assert!(
+                    text.len() > expected.len(),
+                    "{name}: the message of the parser follows"
+                );
+            } else {
+                assert_eq!(text, expected, "{name}");
+            }
+            assert_eq!(
+                call(&session, "ragflow_list_datasets", None).await,
+                text,
+                "{name}: the next call tries again and answers the same"
+            );
+            assert!(
+                case["requests"]
+                    .as_array()
+                    .is_none_or(|requests| requests.is_empty()),
+                "{name}: v0.2.1 sent nothing"
+            );
+        }
+    }
+
+    assert!(ragflow.requests().is_empty());
 }

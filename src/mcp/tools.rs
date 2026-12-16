@@ -17,10 +17,13 @@
 //! missing comes as `null`, which its validator refuses with the message of Table 5
 //! (criterion 4.8).
 //!
-//! The handlers validate with the validators of [`crate::validation`], because the client
-//! of the port validates nothing where the client of v0.2.1 does, call the client, and
-//! answer one text item: the result as JSON indented by two spaces (criterion 1.5), or
-//! the text of Table 2 for a failed call (criterion 1.8).
+//! Every handler takes the client from the shared state first, before any argument is
+//! validated, so that without a configuration every tool answers with the configuration
+//! error (criterion 2.11). The handlers validate with the validators of
+//! [`crate::validation`], because the client of the port validates nothing where the
+//! client of v0.2.1 does, call the client, and answer one text item: the result as JSON
+//! indented by two spaces (criterion 1.5), or the text of Table 2 for a failed call
+//! (criterion 1.8).
 
 use rmcp::{
     ErrorData as McpError,
@@ -34,11 +37,13 @@ use serde_json::{Map, Value, json};
 use super::{RagflowMcp, SharedState};
 use crate::deepening::retrieval_with_deepening;
 use crate::error::ToolError;
+use crate::ragflow::RagflowClient;
 use crate::ragflow::retrieval::RetrievalRequest;
 use crate::validation::{
-    validate_dataset_id, validate_dataset_ids, validate_dataset_name, validate_dataset_names,
-    validate_deepening_level, validate_document_id, validate_document_name, validate_page,
-    validate_page_size, validate_query, validate_similarity_threshold, validate_top_k,
+    redact, validate_dataset_id, validate_dataset_ids, validate_dataset_name,
+    validate_dataset_names, validate_deepening_level, validate_document_id, validate_document_name,
+    validate_page, validate_page_size, validate_query, validate_similarity_threshold,
+    validate_top_k,
 };
 
 /// The description of `deepening_level`, the text of criterion 7.19 (approved change 8.9).
@@ -316,8 +321,34 @@ fn text(content: String) -> CallToolResult {
 
 /// The answer of a handler as the SDK takes it: a failed call is one text item with the
 /// text of Table 2 and never a protocol error (criterion 1.8).
-fn answered(answer: Answer) -> Result<CallToolResult, McpError> {
-    answer.or_else(|error| Ok(text(error.tool_text())))
+///
+/// The failure is logged at the level v0.2.1 gives it: an argument that failed validation
+/// and a dataset that was not found at WARN, every other failure at ERROR, with the
+/// detail redacted.
+fn answered(tool: &str, answer: Answer) -> Result<CallToolResult, McpError> {
+    answer.or_else(|error| {
+        match &error {
+            ToolError::Validation(message) => {
+                tracing::warn!("Validation error in {tool}: {}", redact(message));
+            }
+            ToolError::DatasetNotFound { .. } => {
+                tracing::warn!(
+                    "Dataset not found in {tool}: {}",
+                    redact(&error.to_string())
+                );
+            }
+            ToolError::Api(message) | ToolError::Connection(message) => {
+                tracing::error!("RAGFlow API error in {tool}: {}", redact(message));
+            }
+            ToolError::Configuration(message) => {
+                tracing::error!("Configuration error in {tool}: {}", redact(message));
+            }
+            ToolError::Other(message) => {
+                tracing::error!("Unexpected error in {tool}: {}", redact(message));
+            }
+        }
+        Ok(text(error.tool_text()))
+    })
 }
 
 /// One text item with the JSON indented by two spaces (criterion 1.5): every field in
@@ -414,11 +445,12 @@ fn document_name(value: Option<&Value>) -> Result<Option<String>, ToolError> {
 /// the loop of deepening above (criteria 7.1 to 7.3), and gives the answer.
 async fn retrieve(
     state: &SharedState,
+    client: &RagflowClient,
     dataset_ids: &Value,
     options: &RetrievalOptions,
 ) -> Result<Value, ToolError> {
     let asked = ask_retrieval(dataset_ids, options)?;
-    retrieval_with_deepening(&state.client, &state.provider, &asked.request, asked.level).await
+    retrieval_with_deepening(client, &state.provider, &asked.request, asked.level).await
 }
 
 /// `datasets_found` (criterion 6.8): each name of the call, as it came, next to the ID
@@ -445,11 +477,12 @@ impl RagflowMcp {
     )]
     async fn list_datasets(&self) -> Result<CallToolResult, McpError> {
         answered(
-            self.state
-                .client
-                .list_datasets()
-                .await
-                .and_then(json_result),
+            "ragflow_list_datasets",
+            async {
+                let client = self.state.client()?;
+                client.list_datasets().await.and_then(json_result)
+            }
+            .await,
         )
     }
 
@@ -465,9 +498,14 @@ impl RagflowMcp {
         Parameters(arguments): Parameters<DatasetArguments>,
     ) -> Result<CallToolResult, McpError> {
         answered(
+            "ragflow_list_documents",
             async {
+                // The client comes first, before any argument is validated, as in the
+                // dispatcher of v0.2.1: without a configuration every tool answers with the
+                // configuration error (criterion 2.11).
+                let client = self.state.client()?;
                 let dataset_id = validate_dataset_id(&arguments.dataset_id)?;
-                json_result(self.state.client.list_documents(&dataset_id).await?)
+                json_result(client.list_documents(&dataset_id).await?)
             }
             .await,
         )
@@ -485,12 +523,13 @@ impl RagflowMcp {
         Parameters(arguments): Parameters<ChunksArguments>,
     ) -> Result<CallToolResult, McpError> {
         answered(
+            "ragflow_get_chunks",
             async {
+                let client = self.state.client()?;
                 let dataset_id = validate_dataset_id(&arguments.dataset_id)?;
                 let document_id = validate_document_id(&arguments.document_id)?;
                 json_result(
-                    self.state
-                        .client
+                    client
                         .get_document_chunks(&dataset_id, &document_id)
                         .await?,
                 )
@@ -506,7 +545,16 @@ impl RagflowMcp {
         input_schema = no_arguments()
     )]
     async fn list_sessions(&self) -> Result<CallToolResult, McpError> {
-        answered(json_result(self.state.sessions()))
+        answered(
+            "ragflow_list_sessions",
+            async {
+                // The client is asked for even here, so that the tool answers the
+                // configuration error without a configuration (criterion 2.11).
+                self.state.client()?;
+                json_result(self.state.sessions())
+            }
+            .await,
+        )
     }
 
     /// The tool `ragflow_reset_session`: the ID is validated before the session is
@@ -521,7 +569,9 @@ impl RagflowMcp {
         Parameters(arguments): Parameters<DatasetArguments>,
     ) -> Result<CallToolResult, McpError> {
         answered(
+            "ragflow_reset_session",
             async {
+                self.state.client()?;
                 let dataset_id = validate_dataset_id(&arguments.dataset_id)?;
                 // The first ten characters, as v0.2.1 shows them; the ID is ASCII by its rule.
                 let prefix: String = dataset_id.chars().take(10).collect();
@@ -547,9 +597,19 @@ impl RagflowMcp {
         Parameters(arguments): Parameters<RetrievalArguments>,
     ) -> Result<CallToolResult, McpError> {
         answered(
-            retrieve(&self.state, &arguments.dataset_ids, &arguments.options)
+            "ragflow_retrieval",
+            async {
+                let client = self.state.client()?;
+                retrieve(
+                    &self.state,
+                    &client,
+                    &arguments.dataset_ids,
+                    &arguments.options,
+                )
                 .await
-                .and_then(json_result),
+                .and_then(json_result)
+            }
+            .await,
         )
     }
 
@@ -566,10 +626,11 @@ impl RagflowMcp {
         Parameters(arguments): Parameters<RetrievalByNameArguments>,
     ) -> Result<CallToolResult, McpError> {
         answered(
+            "ragflow_retrieval_by_name",
             async {
+                let client = self.state.client()?;
                 // The whole list is validated before any name is resolved (criterion 5.4).
                 let names = validate_dataset_names(&arguments.dataset_names)?;
-                let client = &self.state.client;
                 let dataset_ids = match client.find_datasets_by_names(&names).await {
                     Ok(dataset_ids) => dataset_ids,
                     // An error of the refresh or of the second lookup fails the call.
@@ -584,8 +645,13 @@ impl RagflowMcp {
                 };
                 // The IDs are validated as the client of v0.2.1 validates them, and the
                 // other arguments of the retrieval follow.
-                let retrieval_result =
-                    retrieve(&self.state, &json!(dataset_ids), &arguments.options).await?;
+                let retrieval_result = retrieve(
+                    &self.state,
+                    &client,
+                    &json!(dataset_ids),
+                    &arguments.options,
+                )
+                .await?;
                 json_result(json!({
                     "datasets_found": datasets_found(&arguments.dataset_names, &dataset_ids),
                     "retrieval_result": retrieval_result,
@@ -607,9 +673,9 @@ impl RagflowMcp {
         &self,
         Parameters(arguments): Parameters<DatasetNameArguments>,
     ) -> Result<CallToolResult, McpError> {
-        answered(async {
+        answered("ragflow_list_documents_by_name", async {
+            let client = self.state.client()?;
             let name = validate_dataset_name(&arguments.dataset_name)?;
-            let client = &self.state.client;
             let dataset_id = client.resolve_dataset_name(&name).await?;
             let dataset_id = validate_dataset_id(&json!(dataset_id))?;
             let documents = client.list_documents(&dataset_id).await?;
