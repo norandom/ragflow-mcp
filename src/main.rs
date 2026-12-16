@@ -19,6 +19,7 @@ use tracing_subscriber::EnvFilter;
 
 use ragflow_claude_mcp::config::ProcessEnv;
 use ragflow_claude_mcp::mcp::{RagflowMcp, SharedState};
+use ragflow_claude_mcp::setup::update_check;
 use ragflow_claude_mcp::validation::redact;
 use ragflow_claude_mcp::{UNKNOWN_ARGUMENT_TEXT, help_text, version_text};
 
@@ -70,6 +71,9 @@ fn serve_on_stdio() -> ExitCode {
         "{} started on stdio",
         env!("CARGO_PKG_NAME")
     );
+    // The notice of an update (criterion 8.9) is looked up in a thread of its own, only with
+    // an install record; the server does not wait for it.
+    update_check::start_from_process();
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()

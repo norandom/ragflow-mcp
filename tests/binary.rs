@@ -63,7 +63,9 @@ impl Server {
             // variable and no file.
             .env_remove("RAGFLOW_BASE_URL")
             .env_remove("RAGFLOW_API_KEY")
-            .env("RAGFLOW_CONFIG_PATH", NO_SETTINGS_FILE);
+            .env("RAGFLOW_CONFIG_PATH", NO_SETTINGS_FILE)
+            // The server must not look a release up from a test.
+            .env("RAGFLOW_NO_UPDATE_CHECK", "1");
         if let Some(level) = rust_log {
             command.env("RUST_LOG", level);
         }

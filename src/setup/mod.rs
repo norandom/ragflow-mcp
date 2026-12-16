@@ -15,6 +15,7 @@
 //! - [`record_types`]: the validated value types of the record.
 //! - [`running`]: whether another process still runs the program.
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
+//! - [`update_check`]: the notice of an update, looked up once in 24 hours.
 //! - [`download_line`]: the one-line progress of a download, on stderr.
 //! - [`release`]: the lookup, the verified download and the install of a release.
 //! - [`release_error`]: the refusals of the release chain, with the sentences of the design.
@@ -45,4 +46,5 @@ pub mod release_local;
 pub mod release_sums;
 pub mod release_target;
 pub mod running;
+pub mod update_check;
 pub mod user_path;
