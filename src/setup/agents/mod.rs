@@ -44,6 +44,9 @@ pub(crate) mod doubles;
 mod env;
 mod problem;
 
+// One module per agent, in the order of `DISPLAY_ORDER` (tasks 4.2 to 4.5).
+pub mod codex;
+
 pub use env::{
     Clock, CommandOutput, CommandRunner, DEFAULT_TIMEOUT, Env, Invocation, MAX_OUTPUT, RunError,
     SystemClock, SystemRunner,
