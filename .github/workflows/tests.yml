@@ -13,6 +13,8 @@ jobs:
   rust:
     name: Rust (${{ matrix.os }})
     # Installs the pinned Rust toolchain on three systems and builds, lints and tests.
+    # GitHub only: nothing of this repository runs on Gitea (criterion 11.11).
+    if: github.server_url == 'https://github.com'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -26,6 +28,10 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install
 
+      # The Cargo home and the build directory between runs (criterion 11.9).
+      - name: Cache the Cargo home and the build directory
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
       - name: Check formatting
         if: runner.os == 'Linux'
         run: cargo fmt --check
@@ -38,3 +44,24 @@ jobs:
 
       - name: Build the release binary
         run: cargo build --release --locked
+
+      # LLVM source-based coverage of the Linux job (criterion 11.5).
+      - name: Install cargo-llvm-cov
+        if: runner.os == 'Linux'
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-llvm-cov
+
+      - name: Measure the coverage
+        if: runner.os == 'Linux'
+        run: |
+          rustup component add llvm-tools-preview
+          cargo llvm-cov --locked --lcov --output-path lcov.info
+
+      - name: Upload the coverage to Codecov
+        if: runner.os == 'Linux'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: lcov.info
+          disable_search: true

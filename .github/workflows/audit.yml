@@ -1,0 +1,32 @@
+name: "RustSec Audit"
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  schedule:
+    # Weekly, on Monday at 05:23 UTC (criterion 11.6).
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: cargo audit
+    # GitHub only: nothing of this repository runs on Gitea (criterion 11.11).
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+        with:
+          tool: cargo-audit
+
+      # Fails on a known vulnerability in Cargo.lock (criterion 11.6).
+      - name: Audit the lockfile
+        run: cargo audit

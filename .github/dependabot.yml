@@ -8,3 +8,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: "cargo"
+    directory: "/"
+    open-pull-requests-limit: 0
+    schedule:
+      interval: "weekly"
