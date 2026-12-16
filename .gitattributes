@@ -1,0 +1,4 @@
+# Shell scripts and the templates of the one-line installers keep LF line endings in every
+# working copy: a shell script with CRLF does not run (spec agent-setup, task 6.2).
+*.sh text eol=lf
+deploy/bootstrap/*.tmpl text eol=lf
