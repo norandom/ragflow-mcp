@@ -8,15 +8,14 @@
 //! - [`edit`]: the editing of configuration files, comment-preserving.
 //! - [`fsx`]: the atomic write, the backup and the files for the owner only.
 //! - [`model_check`]: the test of the model of query deepening, one small call.
+//! - [`plan`]: the plan of a run, its changes and the diff of the review screen.
+//! - [`plan_apply`]: the journaled apply of a plan and the rollback of an agent.
+//! - [`plan_check`]: the check of an agent's changes before the first write.
 //! - [`record`]: the install record and its journal API.
 //! - [`record_check`]: the result of a check, as the record keeps it.
 //! - [`record_drift`]: the comparison with the files on disk, the recovery after an interruption.
 //! - [`record_store`]: where the record lives, its load and its atomic save.
 //! - [`record_types`]: the validated value types of the record.
-//! - [`running`]: whether another process still runs the program.
-//! - [`user_path`]: the folder of the binary on the user's `PATH`.
-//! - [`update_check`]: the notice of an update, looked up once in 24 hours.
-//! - [`download_line`]: the one-line progress of a download, on stderr.
 //! - [`release`]: the lookup, the verified download and the install of a release.
 //! - [`release_error`]: the refusals of the release chain, with the sentences of the design.
 //! - [`release_keys`]: the release signing public keys built into the binary.
@@ -26,11 +25,17 @@
 //! - [`release_sums`]: `SHA256SUMS` and its detached signature.
 //! - [`release_target`]: the platforms that have a release.
 //! - `release_fixtures` (tests only): the signed test releases and a fake GitHub.
+//! - [`running`]: whether another process still runs the program.
+//! - [`update_check`]: the notice of an update, looked up once in 24 hours.
+//! - [`user_path`]: the folder of the binary on the user's `PATH`.
 
 pub mod download_line;
 pub mod edit;
 pub mod fsx;
 pub mod model_check;
+pub mod plan;
+pub mod plan_apply;
+pub mod plan_check;
 pub mod record;
 pub mod record_check;
 pub mod record_drift;
