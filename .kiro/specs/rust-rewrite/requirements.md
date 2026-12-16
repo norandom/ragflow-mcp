@@ -641,8 +641,12 @@ stays releasable.
    Codecov.
 6. A RustSec advisory check shall run on push, pull request and weekly, and shall fail on a known
    vulnerability.
-7. CodeQL shall scan through the advanced workflow only, with the languages `python` until cutover
-   and `rust`. Default setup shall be disabled for them, so that no language is scanned twice.
+7. CodeQL shall scan through the default setup of the repository, with the languages `rust` and
+   `actions`, and no custom CodeQL workflow shall be kept. Until 2026-12-16 this criterion
+   asked for the advanced workflow with `python` until cutover and `rust`, and a disabled
+   default setup (decision 6); the owner replaced that in a menu on 2026-12-16 (design
+   decision 37), after the default setup had scanned Rust and `python` had left the
+   repository.
 8. Dependabot shall watch the `cargo` ecosystem under the existing policy, and every GitHub
    Action shall stay pinned to a commit.
 9. CI should cache the Cargo home and the build directory between runs.
