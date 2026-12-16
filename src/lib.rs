@@ -36,6 +36,7 @@ RAGFlow tools for MCP clients.
 
 Usage:
   ragflow-claude-mcp               Serve the tools on stdio (without an argument)
+  ragflow-claude-mcp setup         Install the server into your agents (a menu)
   ragflow-claude-mcp --version     Print the version
   ragflow-claude-mcp --help        Print this help
 

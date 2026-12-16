@@ -32,6 +32,7 @@
 //! - `release_fixtures` (tests only): the signed test releases and a fake GitHub.
 //! - [`running`]: whether another process still runs the program.
 //! - [`settings`]: the settings file of the server, read and planned as one change.
+//! - [`ui`]: the entry of `setup`: its arguments, the terminal, the exit codes and the texts.
 //! - [`update_check`]: the notice of an update, looked up once in 24 hours.
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
 
@@ -62,5 +63,6 @@ pub mod release_sums;
 pub mod release_target;
 pub mod running;
 pub mod settings;
+pub mod ui;
 pub mod update_check;
 pub mod user_path;

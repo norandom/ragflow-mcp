@@ -6,8 +6,9 @@
 //! and 9.4), and with code 1 when the SDK reports an error, as v0.2.1 does.
 //!
 //! Without an argument the binary serves on stdio. `--version` and `--help` print and exit
-//! with code 0. Any other argument prints one line on stderr and exits with code 2, without
-//! starting the server (Requirement 12 of the spec `agent-setup`).
+//! with code 0. `setup` is the installer (the spec `agent-setup`, Requirement 5). Any other
+//! argument prints one line on stderr and exits with code 2, without starting the server
+//! (Requirement 12 of the spec `agent-setup`).
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -19,6 +20,7 @@ use tracing_subscriber::EnvFilter;
 
 use ragflow_claude_mcp::config::ProcessEnv;
 use ragflow_claude_mcp::mcp::{RagflowMcp, SharedState};
+use ragflow_claude_mcp::setup::ui;
 use ragflow_claude_mcp::setup::update_check;
 use ragflow_claude_mcp::validation::redact;
 use ragflow_claude_mcp::{UNKNOWN_ARGUMENT_TEXT, help_text, version_text};
@@ -34,6 +36,7 @@ fn main() -> ExitCode {
         Some(argument) => match argument.to_str() {
             Some("--version") | Some("-V") => print_out(version_text()),
             Some("--help") | Some("-h") => print_out(help_text()),
+            Some("setup") => run_setup(),
             _ => bad_argument(),
         },
     }
@@ -53,6 +56,25 @@ fn print_out(text: String) -> ExitCode {
 fn bad_argument() -> ExitCode {
     eprintln!("{UNKNOWN_ARGUMENT_TEXT}");
     ExitCode::from(EXIT_CODE_BAD_ARGUMENT)
+}
+
+/// `setup`: the installer, with its exit code (criterion 5.9). The arguments after it are
+/// internal, for the install command and for the tests, and are hidden from `--help`; one
+/// that is not known prints the fixed sentence on stderr and gives the code of a bad
+/// argument (criterion 5.8). Nothing typed after `setup` is printed back, so that an
+/// argument which carries a secret stays secret.
+fn run_setup() -> ExitCode {
+    let rest: Vec<String> = std::env::args_os()
+        .skip(2)
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    match ui::SetupArgs::parse(&rest) {
+        Ok(args) => ExitCode::from(ui::run(args)),
+        Err(_) => {
+            eprintln!("{}", ui::text::BAD_ARGUMENT);
+            ExitCode::from(EXIT_CODE_BAD_ARGUMENT)
+        }
+    }
 }
 
 /// Serves the tools on stdio, as without an argument, and gives the exit code. The log
