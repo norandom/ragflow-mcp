@@ -186,7 +186,7 @@ fn read_setting(
 
 /// `LLM_BASE_URL` as the provider uses it: `None` when the setting is not set or empty,
 /// else the value without its trailing `/`. The value must name an HTTP endpoint.
-fn api_base_of(value: Option<String>) -> Result<Option<String>, ToolError> {
+pub(crate) fn api_base_of(value: Option<String>) -> Result<Option<String>, ToolError> {
     let Some(value) = value.filter(|value| !value.is_empty()) else {
         return Ok(None);
     };
