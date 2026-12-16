@@ -225,16 +225,21 @@ fn deadline_text(timeout: Duration) -> String {
     }
 }
 
+/// The fake of the integration tests. The test binaries of the integration tests include
+/// the same files under the same module names.
+///
+/// It is declared here and not inside `mod tests`: a path inside an inline module is read
+/// from a folder (`src/setup/model_check/tests/`) that does not exist on disk, and Linux
+/// and macOS resolve every part of a path, so a `..` through that folder fails there
+/// (Windows normalizes the path first).
+#[cfg(test)]
+#[allow(clippy::duplicate_mod)]
+#[path = "../../tests/fake_provider.rs"]
+mod fake_provider;
+
 #[cfg(test)]
 mod tests {
-    // The fake of the integration tests, included as its header says. The test binaries
-    // of the integration tests include the same files under the same module names. The
-    // path goes four levels up: a path inside the inline module `tests` of
-    // `src/setup/model_check.rs` is read from `src/setup/model_check/tests/`.
-    #[allow(clippy::duplicate_mod)]
-    #[path = "../../../../tests/fake_provider.rs"]
-    mod fake_provider;
-
+    use super::fake_provider;
     use super::*;
     use fake_provider::common::Reply;
     use fake_provider::{FakeProvider, Step};
