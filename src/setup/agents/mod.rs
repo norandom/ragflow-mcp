@@ -45,9 +45,11 @@ mod env;
 mod problem;
 
 // One module per agent, in the order of `DISPLAY_ORDER` (tasks 4.2 to 4.5).
+pub mod antigravity;
 pub mod claude_code;
 pub mod claude_desktop;
 pub mod codex;
+pub mod opencode;
 
 pub use env::{
     Clock, CommandOutput, CommandRunner, DEFAULT_TIMEOUT, Env, Invocation, MAX_OUTPUT, RunError,
@@ -197,6 +199,31 @@ pub trait Agent: Send + Sync {
     fn pending_steps(&self) -> Vec<PendingUserStep> {
         Vec::new()
     }
+}
+
+/// Every agent of this release, in the order of `DISPLAY_ORDER`. Each call gives
+/// independent agents, so a test or a run can build its own.
+pub fn registry() -> Vec<Box<dyn Agent>> {
+    DISPLAY_ORDER.iter().map(|id| agent_of(*id)).collect()
+}
+
+/// A new agent of `id`.
+pub fn agent_of(id: AgentId) -> Box<dyn Agent> {
+    match id {
+        AgentId::ClaudeCode => Box::new(claude_code::ClaudeCode::new()),
+        AgentId::ClaudeDesktop => Box::new(claude_desktop::ClaudeDesktop::new()),
+        AgentId::Codex => Box::new(codex::Codex::new()),
+        AgentId::OpenCode => Box::new(opencode::OpenCode::new()),
+        AgentId::Antigravity => Box::new(antigravity::Antigravity::new()),
+    }
+}
+
+/// The agent of `id` among `agents`, when it is there.
+pub fn find_agent(agents: &[Box<dyn Agent>], id: AgentId) -> Option<&dyn Agent> {
+    agents
+        .iter()
+        .find(|agent| agent.id() == id)
+        .map(|agent| &**agent)
 }
 
 #[cfg(test)]
@@ -420,5 +447,21 @@ mod tests {
         assert_eq!(agent.id(), AgentId::Antigravity);
         assert!(agent.pending_steps().is_empty());
         assert!(!agent.detect(&home.env).is_found());
+    }
+
+    #[test]
+    fn the_registry_lists_every_agent_in_display_order() {
+        let agents = registry();
+        let ids: Vec<AgentId> = agents.iter().map(|agent| agent.id()).collect();
+        assert_eq!(ids, DISPLAY_ORDER.to_vec());
+        for id in DISPLAY_ORDER {
+            let found = find_agent(&agents, id).expect("the agent is in the registry");
+            assert_eq!(found.id(), id);
+        }
+        // A shorter list does not hold every agent.
+        assert!(find_agent(&agents[..2], AgentId::Antigravity).is_none());
+        // A second registry lists the same agents in the same order.
+        let again: Vec<AgentId> = registry().iter().map(|agent| agent.id()).collect();
+        assert_eq!(again, ids);
     }
 }
