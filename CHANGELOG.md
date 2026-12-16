@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 - unreleased
+
+- `--version` and `--help` print the version and the commands. An argument the
+  binary does not know ends with code 2 and starts no server; without an
+  argument the binary serves on stdio as before.
+- `ragflow-claude-mcp setup` installs the server into the agents it finds on
+  the computer, after a review of every change.
+- The model for query deepening can be any OpenAI-compatible endpoint, named
+  by `LLM_BASE_URL`.
+- `ragflow-claude-mcp update` updates the program from a signed release and
+  checks the agents again.
+- Every release is signed and carries a one-line installer.
+
 ## 0.3.0 - 2026-12-16
 
 The server is rewritten in Rust and ships as one binary for Linux x86-64,

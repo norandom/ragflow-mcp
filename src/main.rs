@@ -1,10 +1,15 @@
-//! The binary: the MCP server of the library on stdio.
+//! The binary: the MCP server of the library on stdio, and its commands.
 //!
 //! The logs go to stderr, at INFO unless `RUST_LOG` says otherwise (criteria 9.1 and 9.5),
 //! and stdout carries nothing but the messages of the protocol (criterion 1.4). The server
 //! ends when stdin ends or when it is interrupted, with exit code 0 both times (criteria 9.3
 //! and 9.4), and with code 1 when the SDK reports an error, as v0.2.1 does.
+//!
+//! Without an argument the binary serves on stdio. `--version` and `--help` print and exit
+//! with code 0. Any other argument prints one line on stderr and exits with code 2, without
+//! starting the server (Requirement 12 of the spec `agent-setup`).
 
+use std::io::Write;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -15,8 +20,44 @@ use tracing_subscriber::EnvFilter;
 use ragflow_claude_mcp::config::ProcessEnv;
 use ragflow_claude_mcp::mcp::{RagflowMcp, SharedState};
 use ragflow_claude_mcp::validation::redact;
+use ragflow_claude_mcp::{UNKNOWN_ARGUMENT_TEXT, help_text, version_text};
+
+/// The exit code of an argument that is not a command (criterion 12.3).
+const EXIT_CODE_BAD_ARGUMENT: u8 = 2;
 
 fn main() -> ExitCode {
+    // `args_os`: an argument that is not text is an unknown argument like any other, and
+    // must not end the process before it has said so.
+    match std::env::args_os().nth(1) {
+        None => serve_on_stdio(),
+        Some(argument) => match argument.to_str() {
+            Some("--version") | Some("-V") => print_out(version_text()),
+            Some("--help") | Some("-h") => print_out(help_text()),
+            _ => bad_argument(),
+        },
+    }
+}
+
+/// Prints `text` on stdout and gives the exit code of a command that succeeded. A stdout
+/// that cannot be written, such as a pipe that closed, is not an error.
+fn print_out(text: String) -> ExitCode {
+    let mut stdout = std::io::stdout().lock();
+    let _ = stdout.write_all(text.as_bytes());
+    let _ = stdout.flush();
+    ExitCode::SUCCESS
+}
+
+/// Prints the line of an unknown argument on stderr, without the argument, and gives the
+/// exit code (criterion 12.3).
+fn bad_argument() -> ExitCode {
+    eprintln!("{UNKNOWN_ARGUMENT_TEXT}");
+    ExitCode::from(EXIT_CODE_BAD_ARGUMENT)
+}
+
+/// Serves the tools on stdio, as without an argument, and gives the exit code. The log
+/// subscriber is set up here: the commands of the binary write nothing on stderr but their
+/// own text (criterion 12.4).
+fn serve_on_stdio() -> ExitCode {
     // Logs go to stderr: stdout carries nothing but MCP messages (criterion 1.4).
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("INFO"));
     tracing_subscriber::fmt()

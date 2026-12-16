@@ -104,13 +104,14 @@ Layered, with one direction of dependency. The SDK is used in `mcp` only.
 
 | Module | Responsibility | May use |
 |---|---|---|
-| `main` | logging, interrupt handling, start the stdio transport | `mcp`, `config` |
+| `main` | logging, interrupt handling, the commands of the binary, start the stdio transport | `mcp`, `config`, `setup` |
 | `mcp` | tool definitions, parameter schemas, dispatch, lazy client, result text | `rmcp`, everything below |
 | `deepening` | provider client, prompts, the refinement loop | `ragflow`, `error` |
 | `ragflow` | HTTP transport, pagination, retrieval, name resolution | `cache`, `validation`, `error` |
 | `cache` | TTL and LRU dataset cache | none |
 | `validation` | pure validators and redaction | `error` |
 | `config` | settings file, environment, configuration checks | `error` |
+| `setup` | the installer and the updater, the commands `setup` and `update` (the spec `agent-setup`) | `config`, `deepening`, `error`, `validation`, and the types of `mcp` |
 | `error` | the error type and its text forms | none |
 
 `validation`, `cache`, `config`, `ragflow` and `deepening` do not import `rmcp`. Their tests call
@@ -595,6 +596,7 @@ for the record.
 | 35 | A request other than `ping` before `initialize` (task 4.4) | The SDK answers it with invalid parameters and the server goes on serving, as built (criterion 8.32) | Exit with code 1, as v0.2.1 does |
 | 36 | A read of stdin that fails (task 4.4) | Log it at ERROR and end the stream as its end does, so the server exits with code 0, as built (criterion 8.33) | Exit with code 1, as v0.2.1 does |
 | 37 | CodeQL configuration (task 5.4) | The default setup of the repository scans `rust` and `actions`, and no custom CodeQL workflow is kept (criterion 11.7); decided in a menu on 2026-12-16 | The advanced workflow only and the default setup off (decision 6, replaced) |
+| 38 | Arguments of the binary (task 2.1 of the spec `agent-setup`) | Without an argument the binary serves on stdio as before; `--version` and `--help` print and exit with code 0; any other argument prints one line on stderr and exits with code 2, without starting the server. `setup` and `update` join the commands as that spec builds them (its Requirement 12) | A binary without arguments, as 0.3.0 is; a server that ignores an argument it does not know |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
