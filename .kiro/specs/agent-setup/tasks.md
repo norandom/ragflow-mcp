@@ -1,0 +1,225 @@
+# Implementation Plan
+
+> **Parallel marker**: `(P)` marks a task that can run alongside the task before it. Tasks run in
+> number order unless marked. Every commit on `main` passes `cargo fmt --check`,
+> `cargo clippy --locked --all-targets -- -D warnings` and `cargo test --locked`, and is
+> SSH-signed (`AGENTS.md`). The loop of a task is the loop of `.kiro/handover.md`, section 4:
+> the Rust checks, the checkbox and the Implementation Note here, `verify-spec.ps1` at exit 0,
+> one commit, the push and CI. Scripts are PowerShell; no Python is added.
+
+- [ ] 1. Settle the open points
+- [ ] 1.1 (P) Confirm the configuration format and the check command of each agent
+  - Record in `research.md`, for Claude Desktop, Claude Code, Codex, OpenCode and Antigravity: the configuration file on each operating system, the entry the agent accepts for a server on stdio with an environment variable, the command that shows a registered server, and the output that says it is connected; confirm each against the installed version of the agent or its current documentation
+  - Confirm that `ragflow_list_datasets` with no argument is the call of the check: it only reads and needs nothing but the settings
+  - Observable: `research.md` has a section per agent with the file, the shape of the entry and the command; a fact that differs from the design is corrected in the design before task 4.2 starts
+  - _Depends: none_
+  - _Requirements: 4.1, 7.2, 7.4_
+- [ ] 1.2 (P) Pin and vet the adopted libraries
+  - Add the crates of the table in `design.md` to `Cargo.toml` with exact versions and only the features named there; add `client` and `transport-child-process` to the runtime features of `rmcp`, with `default-features = false` kept; add the line to the table of `rust-rewrite/design.md` that points to this spec
+  - `cargo tree --locked` shows one `reqwest`, one HTTP stack and no `chrono`; `cargo audit` is clean; the transitive packages that matter and the `reqwest` that `self_update` needs are recorded in `research.md`
+  - Observable: `Cargo.lock` changes once; the checks of the repository pass; `cargo tree --locked -i chrono` finds nothing
+  - _Depends: none_
+  - _Requirements: 9.2_
+- [ ] 1.3 Write the guide to the release signing
+  - `docs/release-signing.md`: the steps of the owner to make the key pair with zipsign, store the private key as the secret `RAGFLOW_MCP_RELEASE_SIGNING_KEY` of the `release` environment on GitHub, hand the public key over for task 6.4, and rotate the key
+  - Observable: the guide names every command and says what may be shared (the public key) and what may not (the key file, the secret)
+  - _Depends: 1.2_
+  - _Requirements: 3.3_
+- [ ] 1.4 (the owner's) Make the release signing key
+  - The owner follows the guide of task 1.3: the secret in the `release` environment, and the public key for task 6.4
+  - Observable: the secret exists in the `release` environment; the public key is with the implementer of task 6.4
+  - _Depends: 1.3_
+  - _Requirements: 3.3_
+
+- [ ] 2. Subcommands and the safe-write foundation
+- [ ] 2.1 The entry, the version and the changelog
+  - `src/main.rs` dispatches on the first argument: none serves on stdio as today; `--version` and `-V` print `ragflow-claude-mcp <version>`; `--help` and `-h` print the commands; any other argument (also `setup` and `update`, until tasks 7.1 and 8.1 add them) prints one line on stderr and exits with code 2; the log subscriber is built only on the path of the server; the code of the server moves to `serve_on_stdio`
+  - `src/lib.rs`: `help_text`; `pub mod setup` with a root that has its docs only
+  - The version of the crate becomes `0.4.0`, in `Cargo.toml` and `Cargo.lock`; `CHANGELOG.md` opens the entry `## 0.4.0 - unreleased` with one line per feature, finished in task 9.3
+  - `tests/cli.rs`: version, help, an unknown argument (code 2, one line on stderr, nothing on stdout); the seven tests of `tests/binary.rs` pass with their assertions unchanged
+  - Observable: `ragflow-claude-mcp --version` prints `ragflow-claude-mcp 0.4.0`; an unknown argument exits with 2 and starts no server; the new tests fail when the code 2 becomes 1
+  - _Depends: 1.2_
+  - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.6_
+- [ ] 2.2 (P) The setting `LLM_BASE_URL`
+  - `src/config.rs`: `ProviderConfig` reads `LLM_BASE_URL` from the file and then from the environment, as the other settings; the value must start with `http://` or `https://`; a trailing `/` is removed; `deepening` is `Some` when one of the seven keys is set
+  - `src/deepening/llm.rs`: `endpoint` takes the API base from the setting and falls back to `API_BASE_OF`; the key of the provider is required only without the setting; the rule of the model name and the headers of OpenRouter stay
+  - Tests with the fake provider on localhost: a call without a key succeeds, the two messages of criterion 2.5, a value set to empty in the environment makes the setting unset, an unset setting leaves every test of the rewrite spec as it is
+  - The README, section "Query deepening", names the setting
+  - Observable: the new tests fail when the override or a message is changed (a mutation check, one line at a time)
+  - _Depends: 2.1_
+  - _Requirements: 2.3, 2.4, 2.5, 12.5_
+- [ ] 2.3 (P) The atomic write, the backup and the files for the owner only
+  - `src/setup/fsx.rs`: `write_atomic`, `write_owner_only`, `backup` and `create_owner_only` as in mmhmem: a temporary file in the same folder, `sync_all`, then the replace that keeps the access list on Windows and the mode on Unix; backups numbered and never overwritten; for the owner only from the first byte
+  - Observable: unit tests on a temporary folder cover each function; a test reads the permission back and passes on the three systems of `tests.yml`
+  - _Depends: 2.1_
+  - _Requirements: 4.3, 10.1_
+- [ ] 2.4 (P) The editing of JSON and JSONC entries
+  - `src/setup/edit/json.rs` on `jsonc-parser`: `dialect`, `get`, `set`, `remove`, `remove_and_prune` and `missing_parents`; comments, whitespace, the order of the keys, trailing commas, CRLF and a BOM stay; a strict file stays strict; the result is parsed again before it is returned; an error names the line and the column, never the document
+  - Observable: round-trip tests (install, then remove, gives the original bytes), a file with comments and a BOM, an invalid file gives an error and the input is untouched
+  - _Depends: 2.1_
+  - _Requirements: 4.1, 4.2, 4.5_
+- [ ] 2.5 (P) The editing of TOML tables
+  - `src/setup/edit/toml.rs`, `toml_keys.rs` and `toml_json.rs` on `toml_edit`: `McpServerEntry { command, args, env }`, `validate`, `get_table`, `set_table`, `remove_table`, `remove_keys` and `get_item_json`; comments, blank lines, CRLF and the order of the keys stay; mixed line endings are refused
+  - Observable: round-trip tests as in task 2.4; a table with a key of the user keeps it; the JSON view drops the layout and the comments
+  - _Depends: 2.1_
+  - _Requirements: 4.1, 4.2, 4.5_
+- [ ] 2.6 The plan, its check, its apply and the rollback
+  - `src/setup/plan.rs`: `Plan` and `Change` with the kinds of target of the design, the diff through `similar`, `hide_diff`; `plan_check.rs`: the stale guard, the new content parsed again, a later change that does not undo an earlier one, the skip of an agent; `plan_apply.rs`: per change read again, backup, journal `applying`, write, journal `done`; per agent check all, then apply; a failure restores newest first
+  - Observable: tests cover a stale file (nothing written), an invalid new content (the agent is skipped), a failure in the middle (every file is back), and the journal shows `applying` during the change and `done` after it
+  - _Depends: 2.3, 2.4, 2.5_
+  - _Requirements: 4.2, 4.3, 6.3, 9.3_
+- [ ] 2.7 The record
+  - `src/setup/record.rs`, `record_types.rs`, `record_store.rs`, `record_check.rs` and `record_drift.rs` as in mmhmem, with `settings_file` and without `features`, hooks and `worker_configured`: schema 1, validated types, the atomic save, the journal API, the drift by a normalized hash with `managed_keys`, the recovery after an interruption
+  - Observable: a round trip of the record; a changed entry on disk is `Changed`; an edit elsewhere in the same file is `Unchanged`; an interrupted change is finished or undone; a file that matches neither hash is `Diverged`
+  - _Depends: 2.6_
+  - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
+- [ ] 2.8 (P) The entry of PATH and the running program
+  - `src/setup/user_path.rs`: `UserPathStore`; `RegistryPath` on `winreg` reads and writes `HKCU\Environment\Path`, keeps the type and every byte, appends only when the folder is missing, broadcasts `WM_SETTINGCHANGE`; `path_hint` on Linux and macOS; `src/setup/running.rs`: `used_by_other_process` on Windows, `false` on Unix
+  - Observable: tests with a fake store; the test on Windows reads the real value, writes it back and compares every byte
+  - _Depends: 2.1_
+  - _Requirements: 8.7, 9.4_
+
+- [ ] 3. Settings and the work model
+- [ ] 3.1 The settings file
+  - `src/setup/settings.rs`: the path, `read` (the keys the installer owns, apart from the others), `plan_change` (one `Change`: a file created for the owner only, or the owned keys replaced and every other key kept), the rule that nothing is written as an empty string, the permission of criterion 10.3
+  - Observable: a file with unknown keys keeps them and their order; the change has a hidden diff; the file is for the owner only after the write on the three systems of `tests.yml`; a file that does not parse stops before anything else
+  - _Depends: 2.3, 2.4, 2.6_
+  - _Requirements: 2.1, 2.2, 2.9, 5.4, 10.1, 10.3_
+- [ ] 3.2 The test of the model
+  - `src/setup/model_check.rs`: the `ProviderConfig` of the entered values, the `LlmProvider` of the server, one `complete_json` with a small `Prompt` and a JSON schema, 30 seconds at most; the outcome is `Ok` or a reason through `redact`
+  - Observable: tests with the fake provider: an answer, a 401, a malformed answer, a hang (the deadline); no key is in a reason
+  - _Depends: 2.2_
+  - _Requirements: 2.7, 10.2_
+
+- [ ] 4. Integrate the agents
+- [ ] 4.1 The trait of the agents, the environment and the registry
+  - `src/setup/agents/mod.rs`: `AgentId`, the trait `Agent` (`detect`, `plan`, `check_command`, `plan_remove`, `pending_steps`), `DISPLAY_ORDER` with the five agents; `env.rs`: `Env` with `find_program` over the `PATH` of the injected environment, `CommandRunner` with a timeout and a size cap that never logs; `problem.rs`: `AgentProblem` and `FileChain`
+  - `src/setup/dirs.rs`: the folders of the user and of the agents, read from the process in one constructor and built from arguments in tests
+  - `src/setup/agents/doubles.rs`: the scripted runner, the clock, the probe and the temporary home
+  - Observable: the fake runner records every call; the registry has the five agents in the order of the display; no test changes the environment of its process
+  - _Depends: 2.6_
+  - _Requirements: 9.2, 9.5_
+- [ ] 4.2 (P) Claude Code
+  - `claude_code.rs`: the detection, the entry in `~/.claude.json` with `type`, `command`, `args` and `env.RAGFLOW_CONFIG_PATH`, the owned keys, the removal, the command `claude mcp get ragflow` read for `Connected`
+  - Observable: a round trip on a file with other servers; an entry with a variable of the user in `env` keeps it; the captured output of `claude mcp get` passes and fails as expected
+  - _Depends: 4.1_
+  - _Requirements: 4.1, 4.6, 7.4_
+- [ ] 4.3 (P) Claude Desktop
+  - `claude_desktop.rs`: the profile folders of each operating system, the entry in `claude_desktop_config.json` with `command`, `args` and `env.RAGFLOW_CONFIG_PATH`, a missing file created as `{}\n`, several profiles as `SeveralProfiles` until one is chosen, the step left to the user `RestartClaudeDesktop`
+  - Observable: a round trip; the profile of the Store on Windows is found; two profiles give the problem and nothing is written
+  - _Depends: 4.1_
+  - _Requirements: 4.1, 4.6, 7.6_
+- [ ] 4.4 (P) Codex
+  - `codex.rs`: the detection, the table `[mcp_servers.ragflow]` with `command`, `args` and `[mcp_servers.ragflow.env]`, the step left to the user `ApproveInCodex`, the command `codex mcp list --json` parsed in memory
+  - Observable: a round trip on a `config.toml` with comments and other tables; a key of the user in the table stays; the removal leaves the table when a key of the user is in it
+  - _Depends: 4.1_
+  - _Requirements: 4.1, 4.6, 7.4_
+- [ ] 4.5 (P) OpenCode and Antigravity
+  - `opencode.rs`: the detection, `opencode.json` or `opencode.jsonc` (the one that holds the entry, else `.jsonc` when it exists, else `.json`; an entry in both is `DuplicateEntry`), `mcp.servers.ragflow` with `type: "local"`, `command: [<binary>]` and `environment.RAGFLOW_CONFIG_PATH`, the command `opencode mcp list` read for `connected`
+  - `antigravity.rs`: the detection, the entry in `~/.gemini/config/mcp_config.json` with `command`, `args` and `env`, the command `agy mcp list`
+  - Observable: round trips; the file JSONC keeps its comments; a duplicate entry is reported and nothing is written
+  - _Depends: 4.1_
+  - _Requirements: 4.1, 4.6, 7.4_
+
+- [ ] 5. Prove each agent works
+- [ ] 5.1 The check over MCP
+  - `src/setup/check_session.rs`: the binary started as the entry says, with the environment of the entry; `initialize`; `tools/list` against the eight names of `TOOL_NAMES`; the call of `ragflow_list_datasets`; each with a timeout; through the client of `rmcp`
+  - `src/setup/check.rs`: the step and its three outcomes by the text of the answer: an answer passes, `Configuration Error:` fails, `API Error:` is pending with the note
+  - Observable: tests start the real binary against the fake RAGFlow of `tests/common`: the three outcomes, a server that hangs (the step fails at its timeout), a tool that is missing
+  - _Depends: 4.1_
+  - _Requirements: 7.2, 7.3, 7.8_
+- [ ] 5.2 The check of an agent and the rollback
+  - `src/setup/check_registration.rs`, `check_agent.rs`, `check_text.rs` and `verify.rs`: the registration read back, the steps of task 5.1, the command of the agent, the result `pass`, `pending` or `fail` with its details, one line per agent, `last_check` in the record, `rollback_agent` after a failed check of an agent whose files changed
+  - Observable: a failed handshake restores the files of the agent and keeps its backup; a pending step gives the code 0 with the note; the lines match the examples of criterion 7.5
+  - _Depends: 5.1, 4.2, 4.3, 4.4, 4.5_
+  - _Requirements: 4.4, 6.5, 7.1, 7.4, 7.5, 7.6, 7.7, 10.2_
+
+- [ ] 6. Publish verifiable releases
+- [ ] 6.1 Sign the release assets
+  - `scripts/sign-release-assets.ps1`: derives the public key from the secret and refuses a key that is not in `src/setup/release_keys.rs`; signs each archive in place (`zipsign sign <zip or tar> --context <file name> --force`), renders the bootstraps of task 6.2, writes `SHA256SUMS`, signs it (`zipsign sign separate --context SHA256SUMS`) and verifies each signature back
+  - `scripts/publish-release.ps1` and `.github/workflows/release.yml`: the steps of the design in order, in the `release` environment, with the secret `RAGFLOW_MCP_RELEASE_SIGNING_KEY`; the Intel macOS job signs the same way and re-makes the sums; every Action stays pinned; `actionlint` passes
+  - Observable: a rehearsal on a test tag publishes the signed archives, `install.ps1`, `install.sh`, `SHA256SUMS` and `SHA256SUMS.sig`, and `zipsign verify` passes on each; the script fails without the secret and with a key that is not built in
+  - _Depends: 1.3, 1.4, 6.2, 6.4_
+  - _Requirements: 1.2, 3.2, 3.3_
+- [ ] 6.2 (P) Render the bootstraps per release
+  - `deploy/bootstrap/install.ps1.tmpl` and `install.sh.tmpl`, and `scripts/render-bootstraps.ps1`: the placeholders of the tag, the base URL and the SHA-256 of each archive; the steps of criteria 1.3 and 1.4, with the archive names of `release.yml`
+  - Observable: a rendered script installs from a local folder in the end-to-end job; a wrong hash ends with the sentence and the code 1 before anything changes; what `tar -xzf` says on a signed archive is recorded in `research.md`
+  - _Depends: 2.1_
+  - _Requirements: 1.2, 1.3, 1.4_
+- [ ] 6.3 (P) The verification of a release inside the binary
+  - `src/setup/release.rs`, `release_latest.rs`, `release_sums.rs`, `release_target.rs`, `release_error.rs`, `release_keys.rs` (an empty list until task 6.4), `release_local.rs` and `download_line.rs`: the lookup (the GitHub API, then the redirect of `releases/latest`), the rule of the stable tag, the chain of criterion 3.4, the gate before the extraction, `verify_and_fetch` and `update_binary`, `--release-dir` served on `127.0.0.1`
+  - Observable: tests with throwaway keys and `httpmock` (`src/setup/release_fixtures.rs`): a good release installs; a bad signature of the sums, a bad signature in the archive, a wrong hash, a missing asset, a pre-release and a platform without an archive each refuse with the sentence of the design, and the old binary stays
+  - _Depends: 1.2, 2.1_
+  - _Requirements: 3.1, 3.4, 3.5, 3.6, 3.8, 3.9_
+- [ ] 6.4 Build the release key in
+  - `src/setup/release_keys.rs`: the public key of the owner's task 1.4 as `0xNN` bytes; `trusted_release_keys()`
+  - Observable: a release signed with the key of the owner verifies in the rehearsal of task 6.1; the Implementation Note names the date and never a secret
+  - _Depends: 1.4, 6.3_
+  - _Requirements: 3.3_
+
+- [ ] 7. Build the menu
+- [ ] 7.1 The texts and the entry of `setup`
+  - `src/setup/ui/text.rs`: every sentence of the installer; `src/setup/ui/mod.rs`: the arguments in pairs (`--bootstrap`, `--release-dir`, `--restarted`, `--updated-from`; anything else is `BAD_ARGUMENT` with the code 2), the detection of the terminal, the exit codes, `Deps`; `src/main.rs` sends `setup` here and `help_text` names it
+  - Observable: `ragflow-claude-mcp setup --anything` prints the sentence and exits with 2; the texts hold no key and no path of a machine
+  - _Depends: 2.7, 3.1, 3.2_
+  - _Requirements: 5.6, 5.7, 5.8, 5.9, 5.10_
+- [ ] 7.2 The flows
+  - `src/setup/ui/flow.rs` (the controller: `load` writes nothing, the notes of drift, the note of the binary), `flow_home.rs`, `flow_settings.rs` (the questions of criterion 2.6, the keys hidden, the test of the model), `flow_select.rs` (the agents as checkboxes), `flow_review.rs` (the list by file, the diff on demand, hidden for the settings file), `flow_apply.rs` (apply, check, record, progress) and `flow_install.rs`: screen models that every front end drives
+  - Observable: tests in process on a temporary home with the scripted runner: a first install, a second install that changes nothing, a change of the model, a cancel before the confirm (no file changes, the code 2), an agent that was not detected with its reason, an entry changed outside the installer that is asked about
+  - _Depends: 5.2, 7.1_
+  - _Requirements: 2.6, 2.8, 3.7, 5.2, 5.3, 5.4, 5.5, 6.4, 6.6, 10.2_
+- [ ] 7.3 (P) The full-screen menu
+  - `src/setup/ui/app.rs`, `app_draw.rs` and `app_term.rs` on ratatui and crossterm: the arrows, the space, Enter, Esc and `q`; the legend on every screen; the alternate screen; the fallback to the prompts when the raw mode cannot be entered
+  - Observable: tests render each screen on the test backend at 80×24 and at 120×40 and assert the rows and the legend; keys drive the flows through the app
+  - _Depends: 7.2_
+  - _Requirements: 5.1, 5.6_
+- [ ] 7.4 (P) The numbered prompts and the run without a terminal
+  - `src/setup/ui/fallback.rs`: the same screens as numbered prompts over a console that is injected; `q`, `n` or the end of the input before the confirm gives the code 2; `src/setup/ui/fallback_default.rs`: criterion 5.7 with the settings of the environment
+  - Observable: tests drive whole sessions through a console in memory; a run without a terminal and without the RAGFlow values prints the command and changes nothing (the code 1); with the values it installs and checks
+  - _Depends: 7.2_
+  - _Requirements: 5.6, 5.7_
+
+- [ ] 8. Update, removal and the notice
+- [ ] 8.1 The flow of the update
+  - `src/setup/ui/flow_update.rs`: the action of the home screen `Update to <version> (keeps your settings)`, only when the newest is newer; `update_binary` on the recorded path; `record_update`; the agents checked again
+  - `src/setup/ui/update.rs` and `text_update.rs`: `ragflow-claude-mcp update` asks once, shows the progress line, replaces the program, starts the new one with `update --restarted <tag>` and returns its code; the rerun of the install command on a computer with an older release asks once; `src/main.rs` sends `update` here and `help_text` names it
+  - Observable: tests on a local release folder: up to date changes nothing (the code 0); an update replaces the binary, keeps the settings file and the entries, and records the new release and hash; `n` and the end of the input give the code 2; without a terminal the code 1 and nothing changes
+  - _Depends: 6.3, 7.2_
+  - _Requirements: 8.1, 8.2, 8.3, 8.4_
+- [ ] 8.2 (P) The flow of the removal
+  - `src/setup/ui/flow_remove.rs` and `text_remove.rs`: the plan from the record (the entry of every agent, a parent only when it is empty, a file created by the installer, the binary, the entry of `PATH`), the question about the settings file, the running program on Windows with the deferred delete through `self-replace`; the backups stay
+  - Observable: a removal after an install on a temporary home leaves the unrelated entries byte for byte as they were and keeps the backups; with yes the settings file is gone; a running server keeps the program and says which agent has it open
+  - _Depends: 2.8, 7.2_
+  - _Requirements: 8.5, 8.6, 8.7, 8.8_
+- [ ] 8.3 The notice of an update
+  - `src/setup/update_check.rs`: the cache `<folder>/update-check.json` (`checked_at`, `newest_tag`), written atomically; the lookup in a thread named `ragflow-update-check` at the start of the server, only when a record exists and `RAGFLOW_NO_UPDATE_CHECK` is not set, once in 24 hours; `notice` compares the versions; `src/main.rs` logs the line on stderr
+  - `tests/binary.rs` sets `RAGFLOW_NO_UPDATE_CHECK` for every server it starts; its assertions stay as they are
+  - Observable: tests with `httpmock`: the cache is refreshed when it is missing or old; a failed lookup keeps the old tag; the line shows for a newer version and not for the same; nothing is looked up without a record or with the variable set
+  - _Depends: 2.7, 6.3_
+  - _Requirements: 8.9_
+
+- [ ] 9. Prove it like a user, then document
+- [ ] 9.1 The end-to-end job
+  - `.github/workflows/installer-e2e.yml` and `scripts/e2e-run.ps1`: on the three runners, build with the feature `e2e-release-key` and a throwaway key, package and sign the assets of the commit, render the two scripts against a server on loopback, write unrelated entries into every agent configuration of a clean user folder, and run the scenarios of criteria 11.3 and 11.4 with the real binary; the binary carries the marker of the throwaway key
+  - Observable: the job is green on `main`; a failing scenario fails the job and names the scenario; the job needs no network but loopback; `actionlint` passes
+  - _Depends: 6.2, 6.3, 7.4, 8.1, 8.2_
+  - _Requirements: 4.7, 9.1, 11.1, 11.2, 11.3, 11.4_
+- [ ] 9.2 Block the release on the job
+  - `release.yml` and `scripts/publish-release.ps1`: the release of a tag needs a green run of the end-to-end job on the commit of the tag; the script checks the run and refuses otherwise, and refuses a binary that carries the marker of the throwaway key
+  - Observable: a rehearsal on a test tag is refused while the job is red and publishes when the job is green; `actionlint` passes
+  - _Depends: 6.1, 9.1_
+  - _Requirements: 11.5, 11.6_
+- [ ] 9.3 The documentation
+  - README: the one-line install first (criterion 1.1), what is left to do in each agent (criterion 1.5), where the settings file is, `LLM_BASE_URL`, `setup`, `update`, the removal, and the install by hand after it (criterion 1.6); `CHANGELOG.md`: the entry of 0.4.0 with its date; `CONTRIBUTING.md`: the end-to-end job and the signing
+  - Observable: the README names every command the binary accepts; no key and no path of a machine is in a committed file; `verify-spec.ps1` exits 0
+  - _Depends: 8.1, 8.2, 8.3_
+  - _Requirements: 1.1, 1.5, 1.6, 2.3, 12.6, 12.7_
+- [ ] 9.4 (the owner's) Rehearse, tag and check live
+  - The owner rehearses the signed release on a test tag, pushes the tag `v0.4.0`, installs on each system with the one-line commands and runs a live check of the server from an agent
+  - Observable: the release has the signed assets; an agent answers through the server
+  - _Depends: 9.2, 9.3_
+  - _Requirements: 1.1, 3.2_
+
+## Implementation Notes
+
+- 2026-12-16, spec: written from three maps of the code of mmhmem and of this crate; decisions 1 to 5 are the owner's menu of 2026-12-16. The owner approved the spec on 2026-12-16; the tasks start with 1.1.
