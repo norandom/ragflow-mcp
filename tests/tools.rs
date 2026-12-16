@@ -23,6 +23,7 @@ use fake_ragflow::common::Reply;
 use fake_ragflow::{FakeRagflow, Instance};
 use ragflow_claude_mcp::deepening::llm::ProviderSlot;
 use ragflow_claude_mcp::mcp::SharedState;
+use rmcp::ErrorData as McpError;
 use rmcp::model::{CallToolRequestParams, ErrorCode, PaginatedRequestParams};
 use rmcp::service::ServiceError;
 use serde_json::{Map, Value, json};
@@ -356,9 +357,29 @@ fn fake_for(case: &Value) -> FakeRagflow {
 }
 
 /// The state of a server on the fake, with the chat sessions the case sets up.
+/// The shared state a recorded case runs on. A case with a `setup` of settings (its
+/// environment or its settings file) gets exactly those; any other gets RAGFlow at the
+/// fake with the key of the tests. A `setup.active_sessions` adds chat sessions.
 fn state_for(ragflow: &FakeRagflow, case: &Value) -> Arc<SharedState> {
-    let mut state = session::state(&ragflow.base_url());
-    if let Some(sessions) = case["setup"]["active_sessions"].as_object() {
+    let setup = &case["setup"];
+    let has_settings = setup["env"].is_object() || setup["config_file"].is_string();
+    let mut settings = if has_settings {
+        MemorySettings::new()
+    } else {
+        MemorySettings::new()
+            .with("RAGFLOW_BASE_URL", &ragflow.base_url())
+            .with("RAGFLOW_API_KEY", KEY)
+    };
+    if let Some(environment) = setup["env"].as_object() {
+        for (key, value) in environment {
+            settings.set(key, value.as_str().expect("a value of the environment"));
+        }
+    }
+    if let Some(file) = setup["config_file"].as_str() {
+        settings = settings.in_file(file);
+    }
+    let mut state = SharedState::new(Arc::new(settings));
+    if let Some(sessions) = setup["active_sessions"].as_object() {
         for (dataset_id, chat_id) in sessions {
             state = state.with_session(dataset_id.clone(), chat_id.as_str().expect("a chat ID"));
         }
@@ -447,6 +468,465 @@ fn check_requests(ragflow: &FakeRagflow, case: &Value, sent: Sent) {
 fn utf8_text(recorded: &str) -> String {
     let value: Value = serde_json::from_str(recorded).expect("the tool text is JSON");
     serde_json::to_string_pretty(&value).expect("a value serializes")
+}
+
+/// Whether an answer holds characters outside ASCII: v0.2.1 writes them as `\uXXXX`
+/// escapes inside its JSON, so its text is ASCII where the answer is not.
+fn non_ascii(text: &str) -> bool {
+    match serde_json::from_str::<Value>(text) {
+        Ok(value) => serde_json::to_string(&value).is_ok_and(|json| !json.is_ascii()),
+        Err(_) => !text.is_ascii(),
+    }
+}
+
+/// Whether two answers of a tool are the same: the same text, or, where the text has
+/// characters outside ASCII, the same JSON. v0.2.1 escapes them and the port writes UTF-8
+/// (criterion 8.5).
+fn same_answer(port: &str, other: &str) -> bool {
+    port == other
+        || match (
+            serde_json::from_str::<Value>(port),
+            serde_json::from_str::<Value>(other),
+        ) {
+            (Ok(port), Ok(other)) => port == other,
+            _ => false,
+        }
+}
+
+/// Whether the port sent exactly the requests of the case as v0.2.1 sent them.
+fn sent_as_recorded(ragflow: &FakeRagflow, case: &Value) -> bool {
+    let recorded = case["requests"].as_array().cloned().unwrap_or_default();
+    let taken = ragflow.requests();
+    taken.len() == recorded.len()
+        && taken.iter().zip(&recorded).all(|(taken, recorded)| {
+            taken.method == recorded["method"].as_str().unwrap_or_default()
+                && taken.path == recorded["path"].as_str().unwrap_or_default()
+                && taken.query.as_deref().unwrap_or("") == recorded["query"].as_str().unwrap_or("")
+                && recorded.get("body").is_none_or(|body| {
+                    taken
+                        .body_json()
+                        .is_some_and(|taken| taken == *body && keys(&taken) == keys(body))
+                })
+        })
+}
+
+/// The answer of a call as the client end of the SDK gives it, without what [`call`]
+/// checks: its one text item with the flag of the protocol, or the error of the protocol.
+async fn raw_call(
+    session: &session::Session,
+    tool: &str,
+    arguments: Option<Map<String, Value>>,
+) -> Result<(String, bool), McpError> {
+    let request = match arguments {
+        Some(arguments) => CallToolRequestParams::new(tool.to_owned()).with_arguments(arguments),
+        None => CallToolRequestParams::new(tool.to_owned()),
+    };
+    let result = match session.client().call_tool(request).await {
+        Ok(result) => result,
+        Err(ServiceError::McpError(error)) => return Err(error),
+        Err(failure) => panic!("{tool}: the SDK failed: {failure:?}"),
+    };
+    let mut texts: Vec<String> = result
+        .content
+        .iter()
+        .filter_map(|block| block.as_text().map(|text| text.text.clone()))
+        .collect();
+    match texts.len() {
+        1 => Ok((texts.remove(0), result.is_error == Some(true))),
+        count => panic!("{tool}: {count} content items, one is due"),
+    }
+}
+
+/// The answer the port gives where it differs from the recording of v0.2.1.
+#[derive(Clone, Copy)]
+enum Port {
+    /// The text v0.2.1 answered, as text or, where it has characters outside ASCII, as
+    /// the same JSON (criterion 8.5).
+    Recorded,
+    /// The text the case gives in `difference.expected`, where the recording holds it as
+    /// the port gives it. A recording that describes the answer instead (`{code}`,
+    /// `{path}`, a note in parentheses) has the text in [`Port::Text`].
+    Expected,
+    /// A text of [`DIFFERENCES`]: the message of the rule of the port, where the recording
+    /// holds none (criterion 4.7).
+    Text(&'static str),
+    /// The start of the text: a message of a library of the port follows it, without a URL
+    /// (criteria 8.17 and 8.18).
+    Start(&'static str),
+    /// The answer of the call with the defaults, the case `defaults` of
+    /// `ragflow_retrieval.json`: an argument the SDK of v0.2.1 rejected is one the port
+    /// leaves out (8.24) or takes as 0 (8.20).
+    OfTheCallWithTheDefaults,
+    /// An error of the protocol and no text: the SDK answers a call to a tool the server
+    /// does not expose (criterion 8.8).
+    ProtocolError,
+}
+
+/// The requests the port sends where they differ from those of v0.2.1.
+#[derive(Clone, Copy)]
+enum RequestRule {
+    /// What [`Sent`] makes of the requests of the case.
+    OfTheCase(Sent),
+    /// Those of the call with the defaults: a call the SDK of v0.2.1 rejected has none.
+    OfTheCallWithTheDefaults,
+}
+
+/// A difference between the port and v0.2.1 that Requirement 8 approves.
+struct Difference {
+    file: &'static str,
+    case: &'static str,
+    /// The criterion of Requirement 8 that approves the difference.
+    criterion: &'static str,
+    answer: Port,
+    requests: RequestRule,
+}
+
+/// Every difference between the port and the recordings of v0.2.1: the only mismatches
+/// the differential test allows, each with the criterion that approves it. A case that
+/// differs without an entry here fails the test, and so does an entry whose difference
+/// the port no longer makes. Four cases of `error_api` hold no `difference` in their
+/// recording although they differ: v0.2.1 answers the message of its HTTP library, with
+/// the URL, and sends the request a second time.
+const DIFFERENCES: [Difference; 39] = [
+    Difference {
+        file: "error_api",
+        case: "chunks-closed-connection",
+        criterion: "8.17",
+        answer: Port::Start("API Error: Failed to connect to RAGFlow API: "),
+        requests: RequestRule::OfTheCase(Sent::WithoutTheRetry),
+    },
+    Difference {
+        file: "error_api",
+        case: "datasets-closed-connection",
+        criterion: "8.17",
+        answer: Port::Start("API Error: Failed to connect to RAGFlow API: "),
+        requests: RequestRule::OfTheCase(Sent::WithoutTheRetry),
+    },
+    Difference {
+        file: "error_api",
+        case: "datasets-total-is-not-a-number",
+        criterion: "8.15",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Same),
+    },
+    Difference {
+        file: "error_api",
+        case: "documents-closed-connection",
+        criterion: "8.17",
+        answer: Port::Start("API Error: Failed to connect to RAGFlow API: "),
+        requests: RequestRule::OfTheCase(Sent::WithoutTheRetry),
+    },
+    Difference {
+        file: "error_api",
+        case: "documents-total-is-not-a-number",
+        criterion: "8.15",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Same),
+    },
+    Difference {
+        file: "error_api",
+        case: "retrieval-closed-connection",
+        criterion: "8.17",
+        answer: Port::Start("API Error: Failed to connect to RAGFlow API: "),
+        requests: RequestRule::OfTheCase(Sent::WithoutTheRetry),
+    },
+    Difference {
+        file: "error_configuration",
+        case: "file-is-not-an-object",
+        criterion: "8.18",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "error_configuration",
+        case: "file-is-not-json",
+        criterion: "8.18",
+        answer: Port::Start(
+            "Configuration Error: Invalid JSON in tests/fixtures/v0.2.1/config/broken.json: ",
+        ),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "error_other",
+        case: "key-is-not-text",
+        criterion: "8.18",
+        answer: Port::Text(
+            "Configuration Error: RAGFLOW_API_KEY in tests/fixtures/v0.2.1/config/key_number.json must be a string",
+        ),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "error_other",
+        case: "url-is-not-text",
+        criterion: "8.18",
+        answer: Port::Text(
+            "Configuration Error: RAGFLOW_BASE_URL in tests/fixtures/v0.2.1/config/url_number.json must be a string",
+        ),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "error_validation",
+        case: "unknown-tool",
+        criterion: "8.8",
+        answer: Port::ProtocolError,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "ragflow_get_chunks",
+        case: "error-body-returned-as-a-result",
+        criterion: "8.10",
+        answer: Port::Text(
+            "API Error: RAGFlow returned code 102: you don't own the document doc_summary_docx",
+        ),
+        requests: RequestRule::OfTheCase(Sent::Same),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "error-body-returned-as-a-result",
+        criterion: "8.10",
+        answer: Port::Text("API Error: RAGFlow returned code 102: `dataset_ids` is required."),
+        requests: RequestRule::OfTheCase(Sent::Same),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "non-ascii-text",
+        criterion: "8.5",
+        answer: Port::Recorded,
+        requests: RequestRule::OfTheCase(Sent::Same),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "query-left-empty-by-the-cleaning",
+        criterion: "8.4",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "rerank-with-a-large-page",
+        criterion: "8.24",
+        answer: Port::Recorded,
+        requests: RequestRule::OfTheCase(Sent::WithoutRerank),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "rerank-with-a-model",
+        criterion: "8.24",
+        answer: Port::Recorded,
+        requests: RequestRule::OfTheCase(Sent::WithoutRerank),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "rerank-with-a-model-and-a-failed-call",
+        criterion: "8.24",
+        answer: Port::Text(
+            "API Error: RAGFlow returned code 100: UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")",
+        ),
+        requests: RequestRule::OfTheCase(Sent::WithoutRerank),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "rerank-with-page-two",
+        criterion: "8.24",
+        answer: Port::Recorded,
+        requests: RequestRule::OfTheCase(Sent::WithoutRerank),
+    },
+    Difference {
+        file: "ragflow_retrieval",
+        case: "threshold-zero-sends-the-default",
+        criterion: "8.2",
+        answer: Port::Recorded,
+        requests: RequestRule::OfTheCase(Sent::ThresholdZero),
+    },
+    Difference {
+        file: "ragflow_retrieval_by_name",
+        case: "rerank-with-a-model-and-a-failed-call",
+        criterion: "8.24",
+        answer: Port::Text(
+            "API Error: RAGFlow returned code 100: UnsupportedProtocol(\"Request URL is missing an 'http://' or 'https://' protocol.\")",
+        ),
+        requests: RequestRule::OfTheCase(Sent::WithoutRerank),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "chunks-without-a-document-id",
+        criterion: "8.19",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "documents-by-name-without-a-dataset-name",
+        criterion: "8.19",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "documents-with-a-dataset-id-that-is-a-number",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Dataset ID must be a non-empty string"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "documents-without-a-dataset-id",
+        criterion: "8.19",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "reset-without-a-dataset-id",
+        criterion: "8.19",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-by-name-with-dataset-names-that-are-a-string",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Dataset names must be a list"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-boolean-threshold",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Similarity threshold must be a number"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-dataset-id-that-is-a-number",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Dataset ID must be a non-empty string"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-deepening-level-above-three",
+        criterion: "8.20",
+        answer: Port::Text("Validation Error: Deepening level must be between 0 and 3"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-deepening-level-below-zero",
+        criterion: "8.20",
+        answer: Port::OfTheCallWithTheDefaults,
+        requests: RequestRule::OfTheCallWithTheDefaults,
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-deepening-level-that-is-a-string",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Deepening level must be an integer"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-null-document-name",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Document name must be a non-empty string"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-page-that-is-a-string",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Page must be a positive integer starting from 1"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-query-that-is-a-number",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Query must be a non-empty string"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-a-threshold-that-is-a-string",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Similarity threshold must be a number"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-dataset-ids-that-are-a-string",
+        criterion: "8.7",
+        answer: Port::Text("Validation Error: Dataset IDs must be a list"),
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-with-use-rerank-as-a-string",
+        criterion: "8.7",
+        answer: Port::OfTheCallWithTheDefaults,
+        requests: RequestRule::OfTheCallWithTheDefaults,
+    },
+    Difference {
+        file: "sdk_input_validation",
+        case: "retrieval-without-a-query",
+        criterion: "8.19",
+        answer: Port::Expected,
+        requests: RequestRule::OfTheCase(Sent::Nothing),
+    },
+];
+
+/// The files of `tests/fixtures/v0.2.1` that hold neither a tool list nor tool results:
+/// the recordings of the other recorders, which unit tests replay.
+const NOT_TOOL_RESULTS: [&str; 4] = [
+    "deepening_inputs.json",
+    "document_match.json",
+    "not_found_messages.json",
+    "validation.json",
+];
+
+/// Every recording of calls of v0.2.1 in `tests/fixtures/v0.2.1`, read when the test
+/// runs, so that a file recorded later is replayed too: the name of the file without
+/// its ending, and its cases.
+fn recordings() -> Vec<(String, Vec<Value>)> {
+    let mut names: Vec<String> = std::fs::read_dir("tests/fixtures/v0.2.1")
+        .expect("the folder of the recordings of v0.2.1")
+        .map(|entry| {
+            entry
+                .expect("an entry of the folder")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| name.ends_with(".json"))
+        .collect();
+    names.sort();
+    for other in NOT_TOOL_RESULTS {
+        assert!(
+            names.iter().any(|name| name == other),
+            "{other} is one of the recordings: a file that is renamed is not left out by accident"
+        );
+    }
+    names
+        .iter()
+        .filter(|name| {
+            name.ends_with(".json")
+                && *name != "tools_list.json"
+                && !NOT_TOOL_RESULTS.contains(&name.as_str())
+        })
+        .map(|name| {
+            let text = std::fs::read_to_string(format!("tests/fixtures/v0.2.1/{name}"))
+                .unwrap_or_else(|_| panic!("{name}: the file is read"));
+            let cases: Vec<Value> = serde_json::from_str(&text)
+                .unwrap_or_else(|_| panic!("{name}: a recording of calls is JSON"));
+            assert!(
+                cases.iter().all(|case| {
+                    case["tool"].is_string() && case["name"].is_string() && case["text"].is_string()
+                }),
+                "{name}: a recording of calls holds the tool, the name and the text of each"
+            );
+            (name.trim_end_matches(".json").to_owned(), cases)
+        })
+        .collect()
 }
 
 #[tokio::test]
@@ -548,6 +1028,253 @@ async fn every_tool_answers_what_v0_2_1_answered_except_what_requirement_8_appro
     assert_eq!(
         called, eight,
         "each of the eight tools is called through the session"
+    );
+}
+
+/// The criteria of Requirement 8 under which the tool list of the port may differ from
+/// the recording of v0.2.1.
+const TOOL_LIST_DIFFERENCES: [&str; 2] = ["8.9", "8.24"];
+
+/// The differential test against v0.2.1 (criterion 10.4): the tool list and every tool
+/// result the port gives for the recordings of `tests/fixtures/v0.2.1`, against what
+/// v0.2.1 answered for them. A difference is allowed only where [`DIFFERENCES`] lists it
+/// with the criterion of Requirement 8 that approves it.
+#[tokio::test]
+async fn the_tool_list_and_every_tool_result_are_those_of_v0_2_1_except_what_requirement_8_approves()
+ {
+    assert!(
+        DIFFERENCES
+            .windows(2)
+            .all(|pair| (pair[0].file, pair[0].case) < (pair[1].file, pair[1].case)),
+        "DIFFERENCES is in the order of the files and of the cases, without a double entry"
+    );
+
+    // The tool list: that of v0.2.1 as parsed JSON, with the changes Requirement 8
+    // approves.
+    let recorded: Value = serde_json::from_str(
+        &std::fs::read_to_string("tests/fixtures/v0.2.1/tools_list.json")
+            .expect("the file is read"),
+    )
+    .expect("tools_list.json is JSON");
+    let approved = recorded["approved_changes"]
+        .as_array()
+        .expect("the changes Requirement 8 approves");
+    assert!(
+        approved.iter().all(|change| TOOL_LIST_DIFFERENCES
+            .contains(&change["criterion"].as_str().unwrap_or_default())),
+        "an approved change to the tool list the test does not know: {approved:?}"
+    );
+    let mut expected = recorded["tools"]
+        .as_array()
+        .expect("a list of tools")
+        .clone();
+    for tool in &mut expected {
+        let schema = tool.get_mut("inputSchema").expect("a tool has a schema");
+        let properties = schema
+            .get_mut("properties")
+            .and_then(Value::as_object_mut)
+            .expect("an object of properties");
+        // 8.24: `use_rerank` is left out of both retrieval tools.
+        properties.shift_remove("use_rerank");
+        // 8.9: the description of `deepening_level` as criterion 7.19 gives it.
+        if let Some(level) = properties.get_mut("deepening_level") {
+            let change = approved
+                .iter()
+                .find(|change| change["criterion"] == "8.9")
+                .expect("8.9 is recorded");
+            level["description"] = change["text"].clone();
+        }
+    }
+    let session = session::open(Arc::new(session::state("http://127.0.0.1:9"))).await;
+    let listed: Vec<Value> = session
+        .client()
+        .list_all_tools()
+        .await
+        .expect("tools/list answered")
+        .iter()
+        .map(|tool| serde_json::to_value(tool).expect("a tool serializes"))
+        .collect();
+    assert_eq!(
+        listed, expected,
+        "the tool list of the port is that of v0.2.1 as parsed JSON, with the changes Requirement 8 approves ({TOOL_LIST_DIFFERENCES:?})"
+    );
+
+    // Every recorded call.
+    let recordings = recordings();
+    let files: Vec<&str> = recordings.iter().map(|(file, _)| file.as_str()).collect();
+    for file in RECORDED_CALLS.iter().map(|(file, _)| *file).chain([
+        "error_api",
+        "error_configuration",
+        "error_other",
+    ]) {
+        assert!(files.contains(&file), "{file}: a recording is missing");
+    }
+    let defaults = recordings
+        .iter()
+        .find(|(file, _)| file == "ragflow_retrieval")
+        .expect("ragflow_retrieval.json is recorded")
+        .1
+        .iter()
+        .find(|case| case["name"] == "defaults")
+        .expect("the call with the defaults");
+
+    let mut replayed = 0usize;
+    let mut seen = BTreeSet::new();
+    for (file, cases) in &recordings {
+        for case in cases {
+            let name = case["name"].as_str().expect("a case has a name");
+            let tool = case["tool"].as_str().expect("a case names its tool");
+            let recorded = case["text"].as_str().expect("the tool text");
+            let place = format!("{file}/{name}");
+            let listed = DIFFERENCES
+                .iter()
+                .find(|difference| difference.file == file.as_str() && difference.case == name);
+            match (listed, case.get("difference")) {
+                (Some(difference), Some(approved)) => assert_eq!(
+                    approved["criterion"], difference.criterion,
+                    "{place}: the criterion that approves the difference"
+                ),
+                (Some(_), None) => {}
+                (None, Some(approved)) => {
+                    panic!(
+                        "{place}: a difference of v0.2.1 that the test does not list: {approved}"
+                    )
+                }
+                (None, None) => {}
+            }
+
+            let ragflow = fake_for(case);
+            let session = session::open(state_for(&ragflow, case)).await;
+            let (text, flagged) = match raw_call(
+                &session,
+                tool,
+                case["arguments"].as_object().cloned(),
+            )
+            .await
+            {
+                Ok(answer) => answer,
+                Err(error)
+                    if matches!(
+                        listed.map(|difference| difference.answer),
+                        Some(Port::ProtocolError)
+                    ) =>
+                {
+                    assert_eq!(
+                        (error.code, error.message.as_ref()),
+                        (ErrorCode::INVALID_PARAMS, "tool not found"),
+                        "{place}: the SDK answers a call to a tool it does not expose"
+                    );
+                    assert!(
+                        ragflow.requests().is_empty(),
+                        "{place}: nothing reaches RAGFlow"
+                    );
+                    seen.insert((file.as_str(), name));
+                    replayed += 1;
+                    continue;
+                }
+                Err(error) => panic!(
+                    "{place}: the port answers an error of the protocol where v0.2.1 answered text: {error:?}"
+                ),
+            };
+            assert!(
+                !flagged,
+                "{place}: the port does not flag a call as failed; a failed call is text (Table 2)"
+            );
+
+            let text_differs = match listed.map(|difference| difference.answer) {
+                None => {
+                    assert_eq!(text, recorded, "{place}: the text of v0.2.1");
+                    false
+                }
+                Some(Port::Recorded) => {
+                    if non_ascii(recorded) {
+                        assert!(
+                            same_answer(&text, recorded),
+                            "{place}: the same JSON as v0.2.1, written as UTF-8 (8.5)"
+                        );
+                    } else {
+                        assert_eq!(text, recorded, "{place}: the text of v0.2.1");
+                    }
+                    text != recorded
+                }
+                Some(Port::Expected) => {
+                    let expected = case["difference"]["expected"].as_str().unwrap_or_else(|| {
+                        panic!("{place}: the recording gives no text the port is due")
+                    });
+                    assert_eq!(
+                        text, expected,
+                        "{place}: the text the recording gives the port"
+                    );
+                    true
+                }
+                Some(Port::Text(expected)) => {
+                    assert_eq!(
+                        text, expected,
+                        "{place}: the message of the rule of the port"
+                    );
+                    true
+                }
+                Some(Port::Start(start)) => {
+                    assert!(text.starts_with(start), "{place}: {text}");
+                    assert!(
+                        text.len() > start.len(),
+                        "{place}: a message of a library follows"
+                    );
+                    assert!(
+                        !text.contains("127.0.0.1"),
+                        "{place}: the detail names no URL"
+                    );
+                    true
+                }
+                Some(Port::OfTheCallWithTheDefaults) => {
+                    assert_eq!(
+                        text,
+                        defaults["text"].as_str().expect("the tool text"),
+                        "{place}: the answer of the call with the defaults"
+                    );
+                    true
+                }
+                Some(Port::ProtocolError) => panic!(
+                    "{place}: the SDK answered a call to a tool it does not expose, as v0.2.1 does (8.8)"
+                ),
+            };
+            let (reference, sent) = match listed.map(|difference| difference.requests) {
+                Some(RequestRule::OfTheCallWithTheDefaults) => (defaults, Sent::Same),
+                Some(RequestRule::OfTheCase(sent)) => (case, sent),
+                None => (case, Sent::Same),
+            };
+            check_requests(&ragflow, reference, sent);
+            let differs = text_differs
+                || !sent_as_recorded(&ragflow, case)
+                || flagged != (case["is_error"] == true);
+            if let Some(difference) = listed {
+                assert!(
+                    differs,
+                    "{place}: {} is listed, but the port answers and sends as v0.2.1 does",
+                    difference.criterion
+                );
+                seen.insert((file.as_str(), name));
+            } else {
+                assert!(
+                    !differs,
+                    "{place}: a difference from v0.2.1 that the test does not list"
+                );
+            }
+            replayed += 1;
+        }
+    }
+    assert!(
+        replayed >= 139,
+        "every recorded call is replayed (139 on 2026-12-16): {replayed}"
+    );
+    let unseen: Vec<(&str, &str)> = DIFFERENCES
+        .iter()
+        .map(|difference| (difference.file, difference.case))
+        .filter(|key| !seen.contains(key))
+        .collect();
+    assert!(
+        unseen.is_empty(),
+        "entries of DIFFERENCES whose difference the port no longer makes: {unseen:?}"
     );
 }
 
