@@ -558,6 +558,11 @@ so that the port does not change behavior by accident.
     shall be its length. A refined query that fails the validation of a query is in the log
     only. v0.2.1 lists a refined query from the moment it is given, before its search is
     sent.
+32. The server shall answer a request other than `ping` that arrives before `initialize` with
+    the error of the protocol that the SDK gives for it (invalid parameters), and shall go
+    on serving: the server waits for `initialize` and answers the next request as usual.
+    v0.2.1 exits with code 1. A client that follows the MCP specification sends no such
+    request. The owner took the decision on 2026-12-16 (design decision 35).
 
 ### Requirement 9: Process, logging and shutdown
 

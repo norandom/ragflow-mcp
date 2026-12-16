@@ -591,6 +591,7 @@ for the record.
 | 32 | An answer of the last search whose `metadata` is not an object (task 3.3) | Fail the call, as built (criterion 8.30) | A second standard retrieval without a report, as v0.2.1 answers; or replace the `metadata` with an object |
 | 33 | A refined query that fails the validation of a query (task 3.3) | Left out of `queries_used`: the list says what RAGFlow was asked, and `searches_run` is its length (criterion 8.31) | List it from the moment it is given, before its search is sent, as v0.2.1 does |
 | 34 | Who runs the live check that the model of the owner accepts a JSON schema in `response_format` | The owner, with the release binary once task 4.4 exists; the fallback that repeats a call once without the format is built only if that check fails | An agent runs it with a key that the owner puts into the environment of the shell; or the fallback is built now |
+| 35 | A request other than `ping` before `initialize` (task 4.4) | The SDK answers it with invalid parameters and the server goes on serving, as built (criterion 8.32) | Exit with code 1, as v0.2.1 does |
 
 Decision 1 deserved the most thought for deepening. In v0.2.1 it has never sent a query to a
 provider, because it fails first. From this release on, the query and up to 300 characters of five
