@@ -1,11 +1,22 @@
-//! Thin binary around the library.
+//! The binary: the MCP server of the library on stdio.
 //!
-//! The stdio server is wired in task 4.4 of the rust-rewrite spec. Until then
-//! the binary only proves that it starts and keeps stdout empty.
+//! The logs go to stderr, at INFO unless `RUST_LOG` says otherwise (criteria 9.1 and 9.5),
+//! and stdout carries nothing but the messages of the protocol (criterion 1.4). The server
+//! ends when stdin ends or when it is interrupted, with exit code 0 both times (criteria 9.3
+//! and 9.4), and with code 1 when the SDK reports an error, as v0.2.1 does.
 
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use rmcp::service::{QuitReason, ServerInitializeError, serve_server};
+use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
-fn main() {
+use ragflow_claude_mcp::config::ProcessEnv;
+use ragflow_claude_mcp::mcp::{RagflowMcp, SharedState};
+use ragflow_claude_mcp::validation::redact;
+
+fn main() -> ExitCode {
     // Logs go to stderr: stdout carries nothing but MCP messages (criterion 1.4).
     let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("INFO"));
     tracing_subscriber::fmt()
@@ -13,9 +24,98 @@ fn main() {
         .with_writer(std::io::stderr)
         .with_ansi(false)
         .init();
-    tracing::info!(
+    info!(
         version = env!("CARGO_PKG_VERSION"),
-        "{} started; the stdio server is wired in task 4.4",
+        "{} started on stdio",
         env!("CARGO_PKG_NAME")
     );
+
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            error!("Server error: cannot start the async runtime: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let code = runtime.block_on(serve());
+    // Not `drop`: it waits for the tasks of the blocking pool that were started before, and a
+    // read of stdin that waits for the next message never ends (tokio, `io::stdin`), so the
+    // server would not exit after an interrupt.
+    runtime.shutdown_background();
+    code
+}
+
+/// Serves the tools on stdio until stdin ends or the server is interrupted, and gives the
+/// exit code.
+async fn serve() -> ExitCode {
+    let state = Arc::new(SharedState::new(Arc::new(ProcessEnv)));
+    // The interrupt is watched while the SDK waits for `initialize` as well: an interrupt
+    // ends the server whenever it comes.
+    tokio::select! {
+        code = listen(RagflowMcp::new(state)) => code,
+        () = interrupted() => {
+            info!("Server shutdown requested");
+            ExitCode::SUCCESS
+        }
+    }
+}
+
+/// Serves `server` on stdio until its input ends, without watching for an interrupt, and
+/// gives the exit code.
+async fn listen(server: RagflowMcp) -> ExitCode {
+    // The SDK answers `initialize` itself before it gives the service, so stdin can end
+    // first (criterion 9.3).
+    //
+    // The two standard streams are the stdio transport. The SDK has a function for them,
+    // `rmcp::transport::io::stdio`, behind its feature `transport-io`, which the crate does
+    // not turn on; the pair of the two handles is the same transport.
+    let transport = (tokio::io::stdin(), tokio::io::stdout());
+    let service = match serve_server(server, transport).await {
+        Ok(service) => service,
+        Err(ServerInitializeError::ConnectionClosed(_)) => return ExitCode::SUCCESS,
+        Err(error) => return failed(&error.to_string()),
+    };
+    match service.waiting().await {
+        Ok(QuitReason::Closed | QuitReason::Cancelled) => ExitCode::SUCCESS,
+        Ok(QuitReason::JoinError(error)) | Err(error) => failed(&error.to_string()),
+        Ok(reason) => failed(&format!("the SDK ended the service: {reason:?}")),
+    }
+}
+
+/// Logs a failure of the server as v0.2.1 does, with the detail redacted, and gives the exit
+/// code of a failure.
+fn failed(detail: &str) -> ExitCode {
+    error!("Server error: {}", redact(detail));
+    ExitCode::FAILURE
+}
+
+/// Ends when the server is interrupted: by Ctrl+C, and on Windows by Ctrl+Break too. Either
+/// ends v0.2.1, where both raise `KeyboardInterrupt`.
+///
+/// When the port cannot listen for an interrupt, that is logged and this never ends: a server
+/// that cannot be interrupted must not end by itself.
+async fn interrupted() {
+    if let Err(error) = interrupt().await {
+        error!("Cannot listen for an interrupt: {error}");
+        std::future::pending::<()>().await;
+    }
+}
+
+#[cfg(windows)]
+async fn interrupt() -> std::io::Result<()> {
+    let mut ctrl_c = tokio::signal::windows::ctrl_c()?;
+    let mut ctrl_break = tokio::signal::windows::ctrl_break()?;
+    let event = tokio::select! {
+        event = ctrl_c.recv() => event,
+        event = ctrl_break.recv() => event,
+    };
+    event.ok_or_else(|| std::io::Error::other("the listener of the interrupt ended"))
+}
+
+#[cfg(not(windows))]
+async fn interrupt() -> std::io::Result<()> {
+    tokio::signal::ctrl_c().await
 }
