@@ -311,7 +311,10 @@ Adopted from mmhmem, with the differences named:
   the user's and is not hashed either.
 - The record keeps no selection of its own: the flow puts the record of an agent in when
   it is chosen and takes it out when it is removed.
-- The record holds no key and no content of the settings file (criterion 6.2).
+- The record holds no key and no content of the settings file (criterion 6.2). It keeps
+  only the path of the file in `settings_file`: after the apply the flow puts the path there
+  and takes the managed entry of the settings file out of the record, so a settings file
+  that the user edits later is never compared.
 
 ### 7. The agents
 

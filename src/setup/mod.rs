@@ -29,6 +29,7 @@
 //! - [`release_target`]: the platforms that have a release.
 //! - `release_fixtures` (tests only): the signed test releases and a fake GitHub.
 //! - [`running`]: whether another process still runs the program.
+//! - [`settings`]: the settings file of the server, read and planned as one change.
 //! - [`update_check`]: the notice of an update, looked up once in 24 hours.
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
 
@@ -56,5 +57,6 @@ pub mod release_local;
 pub mod release_sums;
 pub mod release_target;
 pub mod running;
+pub mod settings;
 pub mod update_check;
 pub mod user_path;
