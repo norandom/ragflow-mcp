@@ -1485,6 +1485,39 @@ async fn each_row_of_table_2_is_answered_as_one_text_item_through_the_session() 
 }
 
 #[tokio::test]
+async fn a_tool_result_holds_text_outside_ascii_as_utf8() {
+    // Approved change 8.5: v0.2.1 writes characters outside ASCII as `\uXXXX` escapes. The
+    // answer of the recorded case holds `Müller café`; the replay compares it as JSON, which
+    // the escapes would pass too, so the text itself is read here.
+    const CALLS: &str = include_str!("fixtures/v0.2.1/ragflow_retrieval.json");
+    let cases: Vec<Value> = serde_json::from_str(CALLS).expect("the recorded calls are JSON");
+    let case = cases
+        .iter()
+        .find(|case| case["name"] == "non-ascii-text")
+        .expect("the case is recorded");
+    let recorded = utf8_text(case["text"].as_str().expect("the recorded text"));
+    assert!(
+        non_ascii(&recorded),
+        "the recorded answer holds characters outside ASCII"
+    );
+
+    let ragflow = fake_for(case);
+    let tool = case["tool"].as_str().expect("the tool of the case");
+    let session = session::open(state_for(&ragflow, case)).await;
+
+    let text = call_json(&session, tool, case["arguments"].clone()).await;
+
+    assert!(
+        text.contains("Müller café"),
+        "the characters themselves, not their escapes: {text}"
+    );
+    assert!(
+        !text.contains("\\u"),
+        "no character is written as an escape: {text}"
+    );
+}
+
+#[tokio::test]
 async fn every_api_error_of_v0_2_1_is_answered_with_its_text_through_the_session() {
     const CALLS: &str = include_str!("fixtures/v0.2.1/error_api.json");
     let cases: Vec<Value> = serde_json::from_str(CALLS).expect("the recording is JSON");
