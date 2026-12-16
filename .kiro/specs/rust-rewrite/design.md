@@ -649,6 +649,10 @@ Run against the published binary, by the owner. These cannot be automated.
    use, the time of each call against the budget of 60 seconds, and the cost. The owner runs it
    with the release binary once task 4.4 exists (decision 34). A provider that rejects the JSON
    schema in `response_format` means that the fallback is built before the release.
+   Run on 2026-12-16 at the owner's request, with a binary built from `e458cb4`: passed at
+   levels 1, 2 and 3 against the provider of the owner, so the fallback is not built. Not
+   measured: the cost and the model name on the wire. Task 6.5 repeats this check once
+   against the published binary.
 6. Behind Cloudflare Access: a request with both headers succeeds; removing one gives 403.
 7. Codex CLI and Antigravity CLI connect with the same binary.
 8. Startup time to the `initialize` answer, noted in the release notes.
