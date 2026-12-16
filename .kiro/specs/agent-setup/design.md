@@ -39,7 +39,7 @@ needs, and the test of the model.
 - `src/main.rs` (the dispatch) and `src/lib.rs` (the module roots, `help_text`).
 - The module tree `src/setup/`.
 - The setting `LLM_BASE_URL` in `src/config.rs` and its use in `src/deepening/llm.rs`.
-- `deploy/bootstrap/`, the PowerShell scripts under `scripts/`, `docs/release-signing.md`.
+- `deploy/bootstrap/`, the PowerShell scripts under `scripts/`, `RELEASE_SIGNING.md`.
 - `.github/workflows/release.yml` and the new `.github/workflows/installer-e2e.yml`.
 - `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`.
 
@@ -186,7 +186,7 @@ src/setup/ui/update.rs         the `update` command
 src/setup/ui/text.rs, text_update.rs, text_remove.rs, text_changes.rs
 deploy/bootstrap/install.ps1.tmpl, install.sh.tmpl
 scripts/render-bootstraps.ps1, sign-release-assets.ps1, publish-release.ps1, e2e-run.ps1
-docs/release-signing.md
+RELEASE_SIGNING.md                  the guide to the release signing, at the root
 .github/workflows/release.yml          changed
 .github/workflows/installer-e2e.yml    new
 tests/cli.rs, tests/setup_*.rs
@@ -401,7 +401,7 @@ The assets of a stable release:
 |---|---|---|
 | `ragflow-claude-mcp-<version>-<target>.zip` or `.tar.gz` | the build jobs of `release.yml`, as today, with the binary and `LICENSE` | in place, the context is the file name |
 | `install.ps1`, `install.sh` | `scripts/render-bootstraps.ps1` from `deploy/bootstrap/*.tmpl`, with the tag, the base URL and the SHA-256 of the signed archives | through `SHA256SUMS` |
-| `SHA256SUMS` | `scripts/sign-release-assets.ps1`: lower case, two spaces, the file name, sorted, LF, no BOM; it covers every asset but itself and the signature | the signature is separate |
+| `SHA256SUMS` | `scripts/sign-release-assets.ps1`: lower case, two spaces, the file name, sorted by file name, LF, no BOM; it covers every asset but itself and the signature | the signature is separate |
 | `SHA256SUMS.sig` | `zipsign sign separate --context SHA256SUMS` | it |
 
 The four targets are `x86_64-pc-windows-msvc`, `x86_64-unknown-linux-gnu`,
@@ -422,7 +422,7 @@ order:
 8. Create or update the release with the notes of the entry of that version in
    `CHANGELOG.md`.
 
-`docs/release-signing.md` has the steps of the owner: `zipsign gen-key release.key
+`RELEASE_SIGNING.md` has the steps of the owner: `zipsign gen-key release.key
 release.pub`; the base64 of the 64-byte key file as the secret of the `release`
 environment; the public key as `0xNN` bytes in `release_keys.rs`.
 

@@ -206,15 +206,38 @@ Not adopted: `insta` (the tests assert the rendered text), `assert_fs` (the test
 
 ## 6 The release signing with zipsign
 
-- `zipsign sign <zip or tar> --context <name> --force --output <temp> <archive> <key>`
-  adds the signature to the archive; the hash of the archive changes with it, so the
-  archives are signed before the sums are made.
+The commands below were run with `zipsign` 0.3.0 on Windows on 2026-12-16 (task 1.3) with a
+throwaway key. The guide of the owner is `RELEASE_SIGNING.md`.
+
+- `zipsign sign <zip or tar> --context <name> --force <archive> <key>` adds the signature to
+  the archive in place: the tool writes a temporary file in the folder of the output and
+  replaces the archive with it, so the publisher needs no copy. `--output` is optional. The
+  hash of the archive changes (241 to 321 bytes for a small zip), so the archives are signed
+  before the sums are made.
 - `zipsign sign separate --context SHA256SUMS --force --output SHA256SUMS.sig SHA256SUMS
-  <key>` makes the detached signature.
-- `zipsign gen-key <key> <pub>` makes the pair; `--extract` derives the public key from
-  the key file. The key file has 64 bytes; the secret on GitHub is its base64.
-- To settle in task 6.2: the message of `tar -xzf` on an archive with the signature
-  appended, on the three systems.
+  <key>` makes the detached signature: 80 bytes, a header and one signature of 64 bytes.
+- `zipsign verify <zip or tar> --quiet --context <name> <archive> <pub>` exits 0 and prints
+  `OK` without `--quiet`. `zipsign verify separate --quiet --context SHA256SUMS SHA256SUMS
+  SHA256SUMS.sig <pub>` does the same for the sums. The order of the files is the input, the
+  signature, then the key.
+- The context is part of what is signed. Without `--context` it is the file name of the
+  input: for a file named `SHA256SUMS`, a signature made without the option is
+  byte-identical to one made with `--context SHA256SUMS`. Another context, another key, a
+  changed list and a changed or unsigned archive all end with exit 1.
+- `zipsign gen-key <key> <pub>` makes the pair: a key file of 64 bytes (88 characters in
+  base64) and a public key of 32 bytes. It refuses to overwrite a file that exists.
+  `zipsign gen-key --extract --force <key> <pub>` derives the public key from the key file
+  and gives the same 32 bytes. The publisher uses it to refuse a key that is not built in.
+- A signed `.tar.gz` lists and unpacks with `tar -tzf` and `tar -xzf` without a message, and
+  a signed `.zip` with `Expand-Archive`; the unpacked file is intact. That settles the
+  question of task 6.2 for Windows; the end-to-end job shows the other two systems.
+- The lines of `SHA256SUMS` are sorted by file name. A line starts with the hash, so a sort
+  of the lines sorts by hash: the publisher of task 6.3 sorts by the name, as `release.yml`
+  does today with `sort -k 2`.
+- The command calls `read_signatures`, `Prehash::calculate`, `find_match`,
+  `gather_signature_data`, `copy_and_sign_zip` and `copy_and_sign_tar` of `zipsign-api`
+  0.3.0. These are the names mmhmem calls in 0.2.2, so `release_sums.rs` of task 6.4 can
+  follow its code.
 
 ## 7 Corrections to the first brief
 
@@ -236,7 +259,7 @@ Task 1.1 settled its question on 2026-12-16 (section 9), and task 1.2 its three 
 | Task | Question |
 |---|---|
 | 2.2 | the header `Authorization` with an empty key |
-| 6.2 | `tar -xzf` on a signed archive |
+| 6.2 | `tar -xzf` on a signed archive on Linux and macOS (settled for Windows in task 1.3) |
 | 9.1 | which commands of the agents a hosted runner can run |
 
 ## 9 The agents, confirmed on 2026-12-16 (task 1.1)
