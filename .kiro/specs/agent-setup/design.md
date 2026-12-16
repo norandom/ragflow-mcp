@@ -306,7 +306,11 @@ Adopted from mmhmem, with the differences named:
 - Drift, as in mmhmem. A JSON entry is hashed as the value at its pointer in canonical
   JSON; a TOML table as the JSON view of the item; with `managed_keys` only those keys
   count; a file as its bytes, CRLF read as LF; the binary raw. An edit elsewhere in a
-  shared file is `Unchanged` (criterion 6.4).
+  shared file is `Unchanged` (criterion 6.4). A managed key written `env.RAGFLOW_CONFIG_PATH`
+  names one key inside an object of the entry, so another variable beside it in `env` is
+  the user's and is not hashed either.
+- The record keeps no selection of its own: the flow puts the record of an agent in when
+  it is chosen and takes it out when it is removed.
 - The record holds no key and no content of the settings file (criterion 6.2).
 
 ### 7. The agents
