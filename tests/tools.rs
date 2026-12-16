@@ -14,6 +14,7 @@ mod fake_ragflow;
 #[path = "session.rs"]
 mod session;
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -22,7 +23,8 @@ use fake_ragflow::common::Reply;
 use fake_ragflow::{FakeRagflow, Instance};
 use ragflow_claude_mcp::deepening::llm::ProviderSlot;
 use ragflow_claude_mcp::mcp::SharedState;
-use rmcp::model::PaginatedRequestParams;
+use rmcp::model::{CallToolRequestParams, ErrorCode, PaginatedRequestParams};
+use rmcp::service::ServiceError;
 use serde_json::{Map, Value, json};
 
 use session::{MemorySettings, call, call_json};
@@ -284,6 +286,24 @@ fn response_set(case: &Value) -> &'static str {
     set
 }
 
+/// The reply an override of a recorded case stands for: a body that is JSON, a status
+/// without a body, a body that is not JSON (`text`), or a connection that closes
+/// without an answer (`close`).
+fn reply_of(r#override: &Value) -> Reply {
+    let status =
+        u16::try_from(r#override["status"].as_u64().unwrap_or(200)).expect("a status of HTTP");
+    if r#override["close"].as_bool().unwrap_or(false) {
+        return Reply::close_connection();
+    }
+    if let Value::String(text) = &r#override["text"] {
+        return Reply::text(status, text);
+    }
+    match &r#override["body"] {
+        Value::Null => Reply::text(status, ""),
+        body => Reply::json(status, body),
+    }
+}
+
 /// A fake that answers a recorded case as the stand-in of the recorder did: every route
 /// of its response set with its bodies in turn, except that the overrides of the case
 /// replace a route as a whole.
@@ -306,7 +326,7 @@ fn fake_for(case: &Value) -> FakeRagflow {
     let fake = FakeRagflow::serving(Instance::default());
     // Every route with its bodies in turn: those of the response set, and then the
     // overrides of the case, which replace a route as a whole.
-    let mut routes: Vec<(String, String, Vec<Value>)> = Vec::new();
+    let mut routes: Vec<(String, String, Vec<Reply>)> = Vec::new();
     let routes_of_set = responses["routes"]
         .as_array()
         .expect("the routes")
@@ -319,17 +339,18 @@ fn fake_for(case: &Value) -> FakeRagflow {
         if !is_override && replaced.contains(&(method, path)) {
             continue;
         }
+        let reply = if is_override {
+            reply_of(route)
+        } else {
+            Reply::json(200, &route["body"])
+        };
         match routes.iter_mut().find(|(m, p, _)| m == method && p == path) {
-            Some((_, _, bodies)) => bodies.push(route["body"].clone()),
-            None => routes.push((
-                method.to_owned(),
-                path.to_owned(),
-                vec![route["body"].clone()],
-            )),
+            Some((_, _, replies)) => replies.push(reply),
+            None => routes.push((method.to_owned(), path.to_owned(), vec![reply])),
         }
     }
-    for (method, path, bodies) in &routes {
-        fake.script(method, path, bodies);
+    for (method, path, replies) in &routes {
+        fake.script_replies(method, path, replies);
     }
     fake
 }
@@ -358,6 +379,9 @@ enum Sent {
     WithoutRerank,
     /// The requests of v0.2.1 with a `similarity_threshold` of 0 (criterion 8.2).
     ThresholdZero,
+    /// The first request of v0.2.1 only: its HTTP client sends a request a second time
+    /// when the server closes the connection without an answer, and the port does not.
+    WithoutTheRetry,
 }
 
 /// Checks that the fake took the requests the case says v0.2.1 sent, as [`Sent`] gives
@@ -365,6 +389,10 @@ enum Sent {
 fn check_requests(ragflow: &FakeRagflow, case: &Value, sent: Sent) {
     let name = case["name"].as_str().expect("a case has a name");
     let expected = case["requests"].as_array().cloned().unwrap_or_default();
+    let expected: &[Value] = match sent {
+        Sent::WithoutTheRetry => expected.first().map_or(&[], std::slice::from_ref),
+        _ => &expected,
+    };
     let taken = ragflow.requests();
     if matches!(sent, Sent::Nothing) {
         assert!(taken.is_empty(), "{name}: the port sends nothing");
@@ -375,7 +403,7 @@ fn check_requests(ragflow: &FakeRagflow, case: &Value, sent: Sent) {
         expected.len(),
         "{name}: as many requests as v0.2.1 sent"
     );
-    for (taken, expected) in taken.iter().zip(&expected) {
+    for (taken, expected) in taken.iter().zip(expected) {
         assert_eq!(
             taken.method,
             expected["method"].as_str().unwrap_or_default(),
@@ -401,7 +429,7 @@ fn check_requests(ragflow: &FakeRagflow, case: &Value, sent: Sent) {
                         object.shift_remove("rerank_candidates_count");
                     }
                 }
-                Sent::Same | Sent::Nothing => {}
+                Sent::Same | Sent::Nothing | Sent::WithoutTheRetry => {}
             }
             let taken_body = taken.body_json().expect("the body is JSON");
             assert_eq!(taken_body, body, "{name}: the body");
@@ -425,6 +453,7 @@ fn utf8_text(recorded: &str) -> String {
 async fn every_tool_answers_what_v0_2_1_answered_except_what_requirement_8_approves() {
     let mut replayed = Vec::new();
     let mut differences = Vec::new();
+    let mut called: BTreeSet<String> = BTreeSet::new();
     for (file, calls) in RECORDED_CALLS {
         let cases: Vec<Value> =
             serde_json::from_str(calls).unwrap_or_else(|_| panic!("{file}: the recording is JSON"));
@@ -471,6 +500,7 @@ async fn every_tool_answers_what_v0_2_1_answered_except_what_requirement_8_appro
                 differences.push(name.to_owned());
             }
 
+            called.insert(tool.to_owned());
             let ragflow = fake_for(case);
             let session = session::open(state_for(&ragflow, case)).await;
 
@@ -508,6 +538,16 @@ async fn every_tool_answers_what_v0_2_1_answered_except_what_requirement_8_appro
             "rerank-with-a-model-and-a-failed-call",
         ],
         "the cases with an approved difference, each known to the test, in the order of the files"
+    );
+    let eight: BTreeSet<String> = RECORDED_CALLS
+        .iter()
+        .map(|(file, _)| file)
+        .filter(|file| file.starts_with("ragflow_"))
+        .map(|file| (*file).to_owned())
+        .collect();
+    assert_eq!(
+        called, eight,
+        "each of the eight tools is called through the session"
     );
 }
 
@@ -636,6 +676,305 @@ async fn a_missing_or_mistyped_argument_is_a_failed_call_before_any_request() {
     assert!(
         ragflow.requests().is_empty(),
         "nothing reaches RAGFlow while an argument fails"
+    );
+}
+
+#[tokio::test]
+async fn each_row_of_table_2_is_answered_as_one_text_item_through_the_session() {
+    // A retrieval whose body carries a `code` other than 0 (criterion 6.9), and a
+    // document listing whose best match of "Summary" has a number as its ID (8.22).
+    let ragflow = FakeRagflow::start();
+    ragflow.send_code(
+        "POST",
+        "/api/v1/retrieval",
+        102,
+        "`dataset_ids` is required.",
+    );
+    ragflow.script(
+        "GET",
+        "/api/v1/datasets/ds1/documents",
+        &[json!({
+            "code": 0,
+            "data": {
+                "docs": [
+                    {"id": 7, "name": "Q4 2024 summary.docx", "update_time": 2},
+                    {"id": "d3", "name": "Q4 2024 summary.pdf", "update_time": 1},
+                ],
+                "total": 2,
+            },
+        })],
+    );
+    let session = session::open(Arc::new(session::state(&ragflow.base_url()))).await;
+
+    // Invalid argument.
+    assert_eq!(
+        call(&session, "ragflow_list_documents", None).await,
+        "Validation Error: Dataset ID must be a non-empty string"
+    );
+    // Dataset not found: the message alone.
+    assert_eq!(
+        call_json(
+            &session,
+            "ragflow_retrieval_by_name",
+            json!({"dataset_names": ["Missing"], "query": "a query"})
+        )
+        .await,
+        "Dataset 'Missing' not found. Available datasets: ['demo kb', 'legal']"
+    );
+    // RAGFlow API error.
+    assert_eq!(
+        call_json(
+            &session,
+            "ragflow_retrieval",
+            json!({"dataset_ids": ["ds1"], "query": "a query"})
+        )
+        .await,
+        "API Error: RAGFlow returned code 102: `dataset_ids` is required."
+    );
+    // Any other failure: no retrieval is sent for it.
+    let retrievals = ragflow.requests_to("POST", "/api/v1/retrieval").len();
+    assert_eq!(
+        call_json(
+            &session,
+            "ragflow_retrieval",
+            json!({"dataset_ids": ["ds1"], "query": "a query", "document_name": "Summary"})
+        )
+        .await,
+        "Error: Document 'Q4 2024 summary.docx' in dataset ds1 has no text ID to filter on"
+    );
+    assert_eq!(
+        ragflow.requests_to("POST", "/api/v1/retrieval").len(),
+        retrievals,
+        "the retrieval of the filter is not sent"
+    );
+
+    // Configuration error: the server has no settings.
+    let no_settings =
+        session::open(Arc::new(SharedState::new(Arc::new(MemorySettings::new())))).await;
+    assert_eq!(
+        call(&no_settings, "ragflow_list_datasets", None).await,
+        MISSING
+    );
+}
+
+#[tokio::test]
+async fn every_api_error_of_v0_2_1_is_answered_with_its_text_through_the_session() {
+    const CALLS: &str = include_str!("fixtures/v0.2.1/error_api.json");
+    let cases: Vec<Value> = serde_json::from_str(CALLS).expect("the recording is JSON");
+    let mut answered = Vec::new();
+    for case in &cases {
+        let name = case["name"].as_str().expect("a case has a name");
+        let tool = case["tool"].as_str().expect("a case names its tool");
+        let recorded = case["text"].as_str().expect("the tool text");
+        let (expected, is_start, sent) = match name {
+            // v0.2.1 fails with the text of a Python type error (approved change 8.15).
+            "datasets-total-is-not-a-number" | "documents-total-is-not-a-number" => (
+                case["difference"]["expected"]
+                    .as_str()
+                    .expect("the text of the port")
+                    .to_owned(),
+                false,
+                Sent::Same,
+            ),
+            // The detail of a connection error is the text of the HTTP library, without
+            // the URL (approved change 8.17), and v0.2.1 sends the request a second time.
+            "datasets-closed-connection"
+            | "documents-closed-connection"
+            | "chunks-closed-connection"
+            | "retrieval-closed-connection" => (
+                "API Error: Failed to connect to RAGFlow API: ".to_owned(),
+                true,
+                Sent::WithoutTheRetry,
+            ),
+            _ if case.get("difference").is_some() => {
+                panic!(
+                    "{name}: a difference the test does not know: {}",
+                    case["difference"]
+                )
+            }
+            _ => (recorded.to_owned(), false, Sent::Same),
+        };
+        let ragflow = fake_for(case);
+        let session = session::open(state_for(&ragflow, case)).await;
+
+        let text = call_json(&session, tool, case["arguments"].clone()).await;
+
+        if is_start {
+            assert!(text.starts_with(&expected), "{name}: {text}");
+            assert!(
+                !text.contains("127.0.0.1"),
+                "{name}: the detail names no URL"
+            );
+        } else {
+            assert_eq!(text, expected, "{name}: the answer");
+        }
+        check_requests(&ragflow, case, sent);
+        answered.push(name.to_owned());
+    }
+
+    assert_eq!(
+        answered.len(),
+        26,
+        "every recorded call of the API row of Table 2"
+    );
+}
+
+#[tokio::test]
+async fn an_argument_the_sdk_of_v0_2_1_rejects_is_a_failed_call_of_the_port() {
+    // The calls of v0.2.1 that its SDK rejects before the tool runs, with `Input
+    // validation error: ...` and the error flag of the protocol. The port answers each
+    // as a failed call of Table 2 with the message of its rule, and not with a protocol
+    // error (criteria 4.7 and 4.8, approved change 8.19).
+    const CALLS: &str = include_str!("fixtures/v0.2.1/sdk_input_validation.json");
+    const FAILED: [(&str, &str); 16] = [
+        (
+            "documents-without-a-dataset-id",
+            "Validation Error: Dataset ID must be a non-empty string",
+        ),
+        (
+            "documents-with-a-dataset-id-that-is-a-number",
+            "Validation Error: Dataset ID must be a non-empty string",
+        ),
+        (
+            "chunks-without-a-document-id",
+            "Validation Error: Document ID must be a non-empty string",
+        ),
+        (
+            "reset-without-a-dataset-id",
+            "Validation Error: Dataset ID must be a non-empty string",
+        ),
+        (
+            "retrieval-without-a-query",
+            "Validation Error: Query must be a non-empty string",
+        ),
+        (
+            "retrieval-with-dataset-ids-that-are-a-string",
+            "Validation Error: Dataset IDs must be a list",
+        ),
+        (
+            "retrieval-with-a-dataset-id-that-is-a-number",
+            "Validation Error: Dataset ID must be a non-empty string",
+        ),
+        (
+            "retrieval-with-a-query-that-is-a-number",
+            "Validation Error: Query must be a non-empty string",
+        ),
+        (
+            "retrieval-with-a-null-document-name",
+            "Validation Error: Document name must be a non-empty string",
+        ),
+        (
+            "retrieval-with-a-page-that-is-a-string",
+            "Validation Error: Page must be a positive integer starting from 1",
+        ),
+        (
+            "retrieval-with-a-threshold-that-is-a-string",
+            "Validation Error: Similarity threshold must be a number",
+        ),
+        (
+            "retrieval-with-a-boolean-threshold",
+            "Validation Error: Similarity threshold must be a number",
+        ),
+        (
+            "retrieval-with-a-deepening-level-that-is-a-string",
+            "Validation Error: Deepening level must be an integer",
+        ),
+        (
+            "retrieval-with-a-deepening-level-above-three",
+            "Validation Error: Deepening level must be between 0 and 3",
+        ),
+        (
+            "retrieval-by-name-with-dataset-names-that-are-a-string",
+            "Validation Error: Dataset names must be a list",
+        ),
+        (
+            "documents-by-name-without-a-dataset-name",
+            "Validation Error: Dataset name must be a non-empty string",
+        ),
+    ];
+    let cases: Vec<Value> = serde_json::from_str(CALLS).expect("the recording is JSON");
+    let retrievals: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/v0.2.1/ragflow_retrieval.json"))
+            .expect("the recording is JSON");
+    let defaults = retrievals
+        .iter()
+        .find(|case| case["name"] == "defaults")
+        .expect("the call with the defaults");
+
+    let mut answered = Vec::new();
+    for case in &cases {
+        let name = case["name"].as_str().expect("a case has a name");
+        let tool = case["tool"].as_str().expect("a case names its tool");
+        let recorded = case["text"].as_str().expect("the tool text");
+        assert!(
+            recorded.starts_with("Input validation error: "),
+            "{name}: the SDK of v0.2.1 rejected the call"
+        );
+        assert_eq!(case["is_error"], true, "{name}: as a failed call");
+        let ragflow = fake_for(case);
+        let session = session::open(state_for(&ragflow, case)).await;
+
+        let text = call_json(&session, tool, case["arguments"].clone()).await;
+
+        if let Some((_, expected)) = FAILED.iter().find(|(failed, _)| *failed == name) {
+            assert_eq!(
+                text, *expected,
+                "{name}: the message of the rule of the port"
+            );
+            check_requests(&ragflow, case, Sent::Nothing);
+        } else {
+            // A call that still sends `use_rerank` runs a retrieval without reranking
+            // (8.24), and a deepening level below 0 runs a standard retrieval (criteria
+            // 4.6 and 8.20): the answer and the requests of the call with the defaults.
+            assert!(
+                matches!(
+                    name,
+                    "retrieval-with-use-rerank-as-a-string"
+                        | "retrieval-with-a-deepening-level-below-zero"
+                ),
+                "{name}: a case the test does not know"
+            );
+            assert_eq!(
+                text,
+                defaults["text"].as_str().expect("the tool text"),
+                "{name}: a standard retrieval"
+            );
+            check_requests(&ragflow, defaults, Sent::Same);
+        }
+        answered.push(name.to_owned());
+    }
+
+    assert_eq!(answered.len(), 18, "every call the SDK of v0.2.1 rejects");
+}
+
+#[tokio::test]
+async fn a_call_to_a_tool_the_server_does_not_expose_is_answered_by_the_sdk() {
+    // v0.2.1 answers `Validation Error: Unknown tool: no_such_tool` as a failed call;
+    // the port lets the SDK answer, with an error of the protocol (criterion 8.8).
+    let ragflow = FakeRagflow::start();
+    let session = session::open(Arc::new(session::state(&ragflow.base_url()))).await;
+
+    let error = session
+        .client()
+        .call_tool(CallToolRequestParams::new("no_such_tool".to_owned()))
+        .await
+        .expect_err("the SDK answers that the tool is unknown");
+    let ServiceError::McpError(error) = error else {
+        panic!("an error of the protocol, not a failure of the transport: {error:?}")
+    };
+
+    assert_eq!(error.code, ErrorCode::INVALID_PARAMS);
+    assert_eq!(error.message, "tool not found");
+    assert!(
+        ragflow.requests().is_empty(),
+        "nothing reaches RAGFlow for a tool that does not exist"
+    );
+
+    // The session answers the next call.
+    assert!(
+        call(&session, "ragflow_list_datasets", None)
+            .await
+            .contains("Demo KB")
     );
 }
 
