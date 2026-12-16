@@ -1,12 +1,39 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - unreleased
 
-- Remove the Python implementation and its tooling. The server is the Rust binary
-  `ragflow-claude-mcp`; until a release ships binaries, build it from a checkout.
-  The Python test and release jobs, the Bandit workflow, the Dagger module and the
-  recorders of the fixtures are removed with it. The fixtures stay, and CodeQL
-  now analyzes the Rust sources.
+The server is rewritten in Rust and ships as one binary for Linux x86-64,
+Windows x86-64 and macOS with Apple silicon; the binary for macOS with
+Intel is built on request. The Python implementation, its tooling, its
+test and release jobs, the Bandit workflow and the Dagger module are
+removed. No Python, uv or a checkout is needed to run the server.
+
+Changes a client can see, each approved by the owner (Requirement 8 of
+the rewrite spec):
+
+- Query deepening works, with three distinct levels: level 1 is one
+  analysis and one refined search, level 2 runs up to two passes, level 3
+  up to three passes and a result combined from every search. A tool call
+  has a budget of 60 seconds. In v0.2.1, deepening failed before its
+  first provider call.
+- Reranking is left out: neither retrieval tool has `use_rerank`, and a
+  call that sends it retrieves without reranking.
+- A RAGFlow answer with a `code` other than 0 is a failed call:
+  `API Error: RAGFlow returned code {code}: {message}`.
+- `similarity_threshold` 0 is sent as 0 (v0.2.1 sent 0.2).
+- A missing or wrongly typed argument is a failed call with the message
+  of its rule; a dataset or document ID with whitespace around it and a
+  query without searchable characters are rejected.
+- Characters outside ASCII come back as UTF-8, not as `\uXXXX` escapes.
+- Listing, transport and configuration errors have their own texts, for
+  example `API Error: Failed to list datasets: total is not a number` and
+  `Configuration Error: RAGFLOW_API_KEY in <path> must be a string`.
+- An unknown tool is answered by the MCP layer with an invalid-parameters
+  error; a request before `initialize` gets the same error and the server
+  goes on serving.
+- The provider client ignores the proxy settings of the process, as the
+  RAGFlow client does. A provider call that answers 429 or 5xx is
+  repeated up to three times.
 
 ## 0.2.1 - 2026-10-25
 
