@@ -563,6 +563,10 @@ so that the port does not change behavior by accident.
     on serving: the server waits for `initialize` and answers the next request as usual.
     v0.2.1 exits with code 1. A client that follows the MCP specification sends no such
     request. The owner took the decision on 2026-12-16 (design decision 35).
+33. When a read of stdin fails, the server shall log it at ERROR and end the stream as the
+    end of stdin does, so it exits with code 0 (criterion 9.3). v0.2.1 exits with code 1
+    after `Server error: ...`. The owner took the decision on 2026-12-16 (design decision
+    36).
 
 ### Requirement 9: Process, logging and shutdown
 
