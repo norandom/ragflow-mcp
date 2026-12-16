@@ -7,6 +7,10 @@
 //!
 //! - [`edit`]: the editing of configuration files, comment-preserving.
 //! - [`fsx`]: the atomic write, the backup and the files for the owner only.
+//! - [`running`]: whether another process still runs the program.
+//! - [`user_path`]: the folder of the binary on the user's `PATH`.
 
 pub mod edit;
 pub mod fsx;
+pub mod running;
+pub mod user_path;
