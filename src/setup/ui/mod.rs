@@ -15,9 +15,8 @@
 //! of the install command that brought a newer release ask its one question
 //! (`update::rerun_of_the_install_command`, task 8.1) and hands the result to the front
 //! end of the mode ([`detect_mode`]): the full-screen menu (task 7.3), the numbered
-//! prompts and the run without a terminal (task 7.4). Until task 7.3 lands, the menu
-//! prints [`text::NOT_BUILT`] and gives [`EXIT_ERROR`]; the other two are built. The
-//! screens go to stdout and the refusals to stderr (criterion 12.4).
+//! prompts and the run without a terminal (task 7.4). The screens go to stdout and the
+//! refusals to stderr (criterion 12.4).
 //!
 //! [`Deps`] is what every screen needs from outside. Only `process_deps` reads the
 //! process; tests build a `Deps` from arguments, over a temporary home.
@@ -51,7 +50,7 @@ mod text_remove;
 pub mod text_update;
 pub mod update;
 
-use std::io::{IsTerminal, Write};
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -328,11 +327,14 @@ fn current_mode() -> Mode {
     )
 }
 
-/// The full-screen menu, for a terminal that can show it (criterion 5.1). Task 7.3
-/// replaces this function: it will build the flow from `deps` and `args` and drive it
-/// with the keys.
-fn run_menu(_deps: Deps, _args: &SetupArgs) -> u8 {
-    not_built()
+/// The full-screen menu, for a terminal that can show it (criterion 5.1). A terminal
+/// whose raw mode or alternate screen is refused gets the numbered prompts instead
+/// (criterion 5.6), with the dependencies as they were.
+fn run_menu(deps: Deps, args: &SetupArgs) -> u8 {
+    match app_term::run_terminal(deps) {
+        Ok(done) => done.said(),
+        Err(unavailable) => run_fallback(unavailable.0, args),
+    }
 }
 
 /// The same screens as numbered prompts, for `TERM=dumb` or a terminal whose raw mode
@@ -347,14 +349,6 @@ fn run_fallback(deps: Deps, _args: &SetupArgs) -> u8 {
 /// terminal. [`fallback_default::bootstrap`] reads the environment of the process.
 fn run_without_terminal(deps: Deps, args: &SetupArgs) -> u8 {
     fallback_default::bootstrap(deps, args)
-}
-
-/// Says on stdout, like a screen, that the front end of this mode is not built yet (task
-/// 7.3 or task 7.4), and gives the code of a refusal.
-fn not_built() -> u8 {
-    let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{}", text::NOT_BUILT);
-    EXIT_ERROR
 }
 
 #[cfg(test)]
@@ -606,13 +600,12 @@ mod tests {
             );
         }
         // Every text of the module is listed; a text that is added goes into `ALL` too.
-        assert_eq!(text::ALL.len(), 143);
+        assert_eq!(text::ALL.len(), 151);
         assert_eq!(text_update::ALL.len(), 15);
         for listed in [
             text::BAD_ARGUMENT,
             text::NEEDS_TERMINAL,
             text::NO_HOME,
-            text::NOT_BUILT,
             text::PATH_HINT,
         ] {
             assert!(text::ALL.contains(&listed), "{listed}");

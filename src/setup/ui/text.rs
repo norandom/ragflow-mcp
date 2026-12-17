@@ -55,11 +55,6 @@ pub const NO_HOME: &str =
 /// 5.5).
 pub const NOTHING_CHANGED: &str = "Nothing was changed.";
 
-/// A front end that task 7.3 or task 7.4 fills in is not in this program yet. The sentence
-/// goes away when those tasks land.
-pub const NOT_BUILT: &str = "The screens of ragflow-claude-mcp setup are not built into this \
-    program yet. Nothing was changed.";
-
 // The home screen (criterion 5.2).
 
 /// The title of the home screen once the server is installed. Contains `{version}`; see
@@ -614,6 +609,44 @@ pub fn answer_given(answer: &str) -> String {
     fill(ANSWER_GIVEN, &[("answer", answer)])
 }
 
+// The full-screen menu (task 7.3; criteria 5.1 and 5.10).
+
+/// The title of the screen that says setup is working: the state is loaded, a home action
+/// runs, the model is tested or the changes are applied and checked.
+pub const TITLE_WORKING: &str = "Setup is working";
+
+/// The line while setup reads this computer at the start.
+pub const STARTING: &str = "Looking at this computer...";
+
+/// The line while a home action runs and setup has nothing more precise to say.
+pub const WORKING: &str = "Please wait. This can take a minute.";
+
+/// How long a step has been running, under the line that names it. Contains `{seconds}`;
+/// see [`working_for`].
+pub const WORKING_FOR: &str = "{seconds} seconds so far.";
+
+/// The keys while setup works: none is taken until it is done.
+pub const LEGEND_WORKING: &str = "please wait · the keys work again when setup is done";
+
+/// The line where an answer is typed, and where a typed answer is shown under its
+/// question. Contains `{answer}`; see [`answer_line`]. For a key, `{answer}` is a star
+/// for each character typed (criterion 2.8).
+pub const ANSWER_LINE: &str = "Answer: {answer}";
+
+/// The last line of the review screen, above the keys: Enter writes, Esc writes nothing
+/// (criterion 5.4).
+pub const REVIEW_ASK: &str =
+    "Press Enter to make these changes, or press Esc to leave without changing anything.";
+
+/// How the review marks a change whose file was changed outside the installer
+/// (criterion 6.4).
+pub const DRIFTED_MARK: &str = "(changed outside setup)";
+
+/// Why the menu closed before the user left it (a key could not be read, the screen could
+/// not be drawn). Contains `{reason}`; see [`menu_stopped`].
+pub const MENU_STOPPED: &str =
+    "The menu stopped before it could go on ({reason}). Run setup again in a terminal window.";
+
 /// Fills the `{key}` placeholders of `template` with their values.
 fn fill(template: &str, values: &[(&str, &str)]) -> String {
     values
@@ -889,6 +922,21 @@ pub fn not_newest(tag: &str) -> String {
     fill(NOT_NEWEST, &[("tag", tag)])
 }
 
+/// [`WORKING_FOR`] with the number of seconds a step has been running.
+pub fn working_for(seconds: u64) -> String {
+    fill(WORKING_FOR, &[("seconds", &seconds.to_string())])
+}
+
+/// [`ANSWER_LINE`] with the answer, or with a star for each character of a key.
+pub fn answer_line(answer: &str) -> String {
+    fill(ANSWER_LINE, &[("answer", answer)])
+}
+
+/// [`MENU_STOPPED`] with the reason, without its full stop.
+pub fn menu_stopped(reason: &str) -> String {
+    fill(MENU_STOPPED, &[("reason", without_full_stop(reason))])
+}
+
 /// Every text of this module, for the tests that check the rules of the module docs. A text
 /// that is added goes in here too.
 pub const ALL: &[&str] = &[
@@ -898,7 +946,6 @@ pub const ALL: &[&str] = &[
     NEEDS_TERMINAL,
     NO_HOME,
     NOTHING_CHANGED,
-    NOT_BUILT,
     TITLE_SET_UP,
     TITLE_NOT_SET_UP,
     INSTALLED,
@@ -1035,4 +1082,13 @@ pub const ALL: &[&str] = &[
     ANSWER_GIVEN,
     ANSWER_HIDDEN,
     NO_TERMINAL,
+    TITLE_WORKING,
+    STARTING,
+    WORKING,
+    WORKING_FOR,
+    LEGEND_WORKING,
+    ANSWER_LINE,
+    REVIEW_ASK,
+    DRIFTED_MARK,
+    MENU_STOPPED,
 ];
