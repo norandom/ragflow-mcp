@@ -14,10 +14,10 @@
 //! ([`text::NO_HOME`]). Then it reads the environment once (`process_deps`), lets a rerun
 //! of the install command that brought a newer release ask its one question
 //! (`update::rerun_of_the_install_command`, task 8.1) and hands the result to the front
-//! end of the mode ([`detect_mode`]): the full-screen menu (task 7.3),
-//! the numbered prompts and the run without a terminal (task 7.4). Until those tasks land,
-//! each front end prints [`text::NOT_BUILT`] and gives [`EXIT_ERROR`]. The screens go to
-//! stdout and the refusals to stderr (criterion 12.4).
+//! end of the mode ([`detect_mode`]): the full-screen menu (task 7.3), the numbered
+//! prompts and the run without a terminal (task 7.4). Until task 7.3 lands, the menu
+//! prints [`text::NOT_BUILT`] and gives [`EXIT_ERROR`]; the other two are built. The
+//! screens go to stdout and the refusals to stderr (criterion 12.4).
 //!
 //! [`Deps`] is what every screen needs from outside. Only `process_deps` reads the
 //! process; tests build a `Deps` from arguments, over a temporary home.
@@ -336,15 +336,17 @@ fn run_menu(_deps: Deps, _args: &SetupArgs) -> u8 {
 }
 
 /// The same screens as numbered prompts, for `TERM=dumb` or a terminal whose raw mode
-/// cannot be entered (criterion 5.6). Task 7.4 replaces this function.
-fn run_fallback(_deps: Deps, _args: &SetupArgs) -> u8 {
-    not_built()
+/// cannot be entered (criterion 5.6): [`fallback`] loads the flow, looks the newest
+/// release up away from the thread that reads the console and runs the session.
+fn run_fallback(deps: Deps, _args: &SetupArgs) -> u8 {
+    fallback::start(deps)
 }
 
-/// The run without a terminal, started by the install command (criterion 5.7). Task 7.4
-/// replaces this function.
-fn run_without_terminal(_deps: Deps, _args: &SetupArgs) -> u8 {
-    not_built()
+/// The run without a terminal, started by the install command (criterion 5.7): only
+/// `--bootstrap` gets here, because `early_refusal` answered every other run without a
+/// terminal. [`fallback_default::bootstrap`] reads the environment of the process.
+fn run_without_terminal(deps: Deps, args: &SetupArgs) -> u8 {
+    fallback_default::bootstrap(deps, args)
 }
 
 /// Says on stdout, like a screen, that the front end of this mode is not built yet (task
@@ -604,7 +606,7 @@ mod tests {
             );
         }
         // Every text of the module is listed; a text that is added goes into `ALL` too.
-        assert_eq!(text::ALL.len(), 130);
+        assert_eq!(text::ALL.len(), 143);
         assert_eq!(text_update::ALL.len(), 15);
         for listed in [
             text::BAD_ARGUMENT,

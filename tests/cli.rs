@@ -1,10 +1,24 @@
 //! The commands of the binary: `--version`, `--help`, an argument that is not a
 //! command (criteria 12.2 and 12.3 of the spec `agent-setup`), and `setup` (task 7.1:
-//! criteria 5.7 and 5.8). The server without an argument is `tests/binary.rs`; the run of
-//! `update` in a terminal is `src/setup/ui/update_tests.rs`, since a test has no terminal.
+//! criteria 5.7 and 5.8; task 7.4: criterion 5.7 without a terminal). The server without an
+//! argument is `tests/binary.rs`; the run of `update` in a terminal is
+//! `src/setup/ui/update_tests.rs`, since a test has no terminal.
+//!
+//! The install command runs here on a temporary home: nothing of the real user is read or
+//! written, and the check of the install talks to the fake RAGFlow of `tests/fake_ragflow.rs`.
 
+#[path = "fake_ragflow.rs"]
+mod fake_ragflow;
+
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+
+use fake_ragflow::FakeRagflow;
+use ragflow_claude_mcp::setup::agents::AgentId;
+use ragflow_claude_mcp::setup::dirs::UserDirs;
+use ragflow_claude_mcp::setup::record::{InstallRecord, Os, PathEntryInfo, RecordStore};
 
 /// The one line the binary prints on stderr for an argument that is not a command
 /// (criterion 12.3). The text is written out here and not read from the library, so that a
@@ -16,12 +30,17 @@ const UNKNOWN_LINE: &str = "ragflow-claude-mcp: that is not a command it knows, 
 const SETUP_BAD_ARGUMENT_LINE: &str =
     "ragflow-claude-mcp setup does not take any options. Just run: ragflow-claude-mcp setup";
 
-/// What `setup` says when there is no terminal window to ask in and the install command
-/// did not start it (criterion 5.7).
+/// What `setup` says when there is no terminal window to ask in, and when the install
+/// command starts it without the RAGFlow values in its environment (criterion 5.7).
 const NEEDS_TERMINAL_LINE: &str = "ragflow-claude-mcp setup asks before it changes anything, and there is no terminal window here to ask in, so nothing was changed. To install, update or remove it, open a terminal window and run: ragflow-claude-mcp setup";
 
-/// What the part of `setup` that task 7.4 of the spec fills in says until that task lands.
-const NOT_BUILT_LINE: &str = "The screens of ragflow-claude-mcp setup are not built into this program yet. Nothing was changed.";
+/// The key of RAGFlow in the settings file of a test. The fake does not ask for it; the
+/// request of the server shows that the server read the file of the entry.
+const RAGFLOW_KEY: &str = "test-key-0123456789";
+
+/// The line of the check of an agent that is set up and waits only for the user (criterion
+/// 7.5), written out here so that a change to it is a failed test.
+const CLAUDE_DESKTOP_SET_UP: &str = "Claude Desktop: set up, restart Claude Desktop";
 
 /// What `update` says on stderr when there is no terminal window to ask in (criterion 8.4
 /// of the spec `agent-setup`; task 8.1).
@@ -165,15 +184,255 @@ fn setup_without_a_terminal_changes_nothing() {
 #[test]
 fn setup_of_the_install_command_without_a_terminal_reaches_its_install() {
     // `--bootstrap` is how the install command starts the installer, so the run goes past
-    // the refusal above and reads the folders of the user as the installer does; it writes
-    // nothing. Until task 7.4 of the spec lands, the part it reaches only says that it is
-    // not built yet. From then on this test expects what criterion 5.7 asks: the command
-    // to run in a terminal window (NEEDS_TERMINAL_LINE) with the code 1, because `run`
-    // sets neither RAGFLOW_BASE_URL nor RAGFLOW_API_KEY.
+    // the refusal above and reads the environment as the installer does (criterion 5.7).
+    // Without `RAGFLOW_BASE_URL` and `RAGFLOW_API_KEY` there, and `run` sets neither, it
+    // prints the command to run in a terminal window, like every refusal on stderr, and
+    // gives the code 1.
     let (code, stdout, stderr) = run(&["setup", "--bootstrap", "v0.0.0"]);
     assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert_eq!(stderr, format!("{NEEDS_TERMINAL_LINE}\n"), "{stdout}");
+    assert_eq!(stdout, "", "{stderr}");
+    assert!(!stderr.contains("started on stdio"), "{stderr}");
+}
+
+/// A temporary home for the real binary: nothing of the real user is read or written. The
+/// home folder, both AppData folders and the whole `PATH` are under the temporary folder.
+struct TemporaryHome {
+    folder: tempfile::TempDir,
+    home: PathBuf,
+}
+
+impl TemporaryHome {
+    /// The empty home, with the folders the installer looks in under it.
+    fn new() -> Self {
+        let folder = tempfile::tempdir().expect("the temporary folder");
+        let home = folder.path().join("home");
+        for part in ["", "AppData/Local", "AppData/Roaming"] {
+            let dir = if part.is_empty() {
+                home.clone()
+            } else {
+                home.join(part)
+            };
+            std::fs::create_dir_all(dir).expect("a folder of the home");
+        }
+        std::fs::create_dir_all(folder.path().join("bin")).expect("the folder of PATH");
+        Self { folder, home }
+    }
+
+    /// The profile folder of Claude Desktop, as `claude_desktop::profiles` finds it for
+    /// the system of the test, with its configuration file: Claude Desktop is then the one
+    /// agent the installer finds. It has no command of its own, so no real agent runs.
+    fn claude_desktop(&self) -> PathBuf {
+        let profile = if cfg!(windows) {
+            self.home.join("AppData").join("Roaming").join("Claude")
+        } else if cfg!(target_os = "macos") {
+            self.home
+                .join("Library")
+                .join("Application Support")
+                .join("Claude")
+        } else {
+            self.home.join(".config").join("Claude")
+        };
+        std::fs::create_dir_all(&profile).expect("the profile of Claude Desktop");
+        let file = profile.join("claude_desktop_config.json");
+        std::fs::write(
+            &file,
+            "{\n  \"mcpServers\": {\n    \"other\": {\n      \"command\": \"other\"\n    }\n  }\n}\n",
+        )
+        .expect("the configuration of Claude Desktop");
+        file
+    }
+
+    /// The folders of this home as the binary sees them.
+    fn dirs(&self) -> UserDirs {
+        let mut dirs = UserDirs::new(Os::current(), &self.home);
+        dirs.local_app_data = Some(self.home.join("AppData").join("Local"));
+        dirs
+    }
+
+    /// Saves an install record that says the folder of the program is on `PATH` already,
+    /// so that the installer does not put it there: on Windows that is the `PATH` value of
+    /// the real user in the registry, which no test may touch. The record names no agent
+    /// and no program, so for the installer this is a first install.
+    fn settle_path(&self) -> RecordStore {
+        let dirs = self.dirs();
+        let store = RecordStore::locate(&dirs.location_input()).expect("the record folder");
+        let mut record = InstallRecord::new();
+        record.path_entry = Some(PathEntryInfo {
+            added: false,
+            value: dirs.program_folder(),
+            created_value: false,
+            trailing_separator: false,
+        });
+        store.save(&record).expect("the record is saved");
+        store
+    }
+
+    /// The binary with `arguments`, without a terminal, on this home: the variables of
+    /// the user folders, of `PATH` and of the settings name nothing of the real user.
+    fn command(&self, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_ragflow-claude-mcp"));
+        command
+            .args(arguments)
+            .stdin(Stdio::null())
+            .env("HOME", &self.home)
+            .env("USERPROFILE", &self.home)
+            .env_remove("HOMEDRIVE")
+            .env_remove("HOMEPATH")
+            .env("PATH", self.folder.path().join("bin"))
+            .env("APPDATA", self.home.join("AppData").join("Roaming"))
+            .env("LOCALAPPDATA", self.home.join("AppData").join("Local"))
+            .env("RAGFLOW_NO_UPDATE_CHECK", "1");
+        for name in [
+            "XDG_CONFIG_HOME",
+            "XDG_STATE_HOME",
+            "CLAUDE_CONFIG_DIR",
+            "CODEX_HOME",
+            "RAGFLOW_CONFIG_PATH",
+            "RUST_LOG",
+            "RAGFLOW_BASE_URL",
+            "RAGFLOW_API_KEY",
+            "CF_ACCESS_CLIENT_ID",
+            "CF_ACCESS_CLIENT_SECRET",
+            "PROVIDER",
+            "DSPY_MODEL",
+            "LLM_BASE_URL",
+            "OPENAI_API_KEY",
+            "OPENROUTER_API_KEY",
+        ] {
+            command.env_remove(name);
+        }
+        command
+    }
+
+    /// A digest of every file and folder under the temporary folder.
+    fn digest(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        self.hash(Path::new(""), &mut hasher);
+        hasher.finish()
+    }
+
+    fn hash(&self, relative: &Path, hasher: &mut DefaultHasher) {
+        let Ok(read) = std::fs::read_dir(self.folder.path().join(relative)) else {
+            return;
+        };
+        for entry in read {
+            let path = entry.expect("an entry of the folder").path();
+            let shown = path
+                .strip_prefix(self.folder.path())
+                .expect("under the temporary folder")
+                .to_string_lossy()
+                .into_owned();
+            shown.hash(hasher);
+            if path.is_dir() {
+                self.hash(Path::new(&shown), hasher);
+            } else {
+                std::fs::read(&path).expect("a file").hash(hasher);
+            }
+        }
+    }
+}
+
+/// The output of the binary with `arguments` on `home`, as exit code, stdout and stderr.
+fn install_command(home: &TemporaryHome, arguments: &[&str]) -> (Option<i32>, String, String) {
+    let output = home.command(arguments).output().expect("the binary starts");
+    (
+        output.status.code(),
+        String::from_utf8(output.stdout).expect("stdout is UTF-8"),
+        String::from_utf8(output.stderr).expect("stderr is UTF-8"),
+    )
+}
+
+#[test]
+fn the_install_command_without_the_ragflow_values_changes_nothing() {
+    let home = TemporaryHome::new();
+    home.claude_desktop();
+    home.settle_path();
+    let before = home.digest();
+    let (code, stdout, stderr) = install_command(&home, &["setup", "--bootstrap", "v0.0.0"]);
+    assert_eq!(code, Some(1), "{stdout}{stderr}");
+    assert_eq!(stderr, format!("{NEEDS_TERMINAL_LINE}\n"), "{stdout}");
+    assert_eq!(stdout, "", "{stderr}");
+    assert_eq!(home.digest(), before);
+}
+
+#[test]
+fn the_install_command_with_the_ragflow_values_installs_and_checks() {
+    let fake = FakeRagflow::start();
+    let home = TemporaryHome::new();
+    let config = home.claude_desktop();
+    let store = home.settle_path();
+    let dirs = home.dirs();
+    let output = home
+        .command(&["setup", "--bootstrap", "v0.0.0"])
+        .env("RAGFLOW_BASE_URL", fake.base_url())
+        .env("RAGFLOW_API_KEY", RAGFLOW_KEY)
+        .output()
+        .expect("the binary starts");
+    let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
+    assert_eq!(output.status.code(), Some(0), "{stdout}{stderr}");
     assert_eq!(stderr, "", "{stdout}");
-    assert_eq!(stdout, format!("{NOT_BUILT_LINE}\n"));
+
+    // The two values of the environment are in the settings file (criterion 5.7), and
+    // the key is in no line of the output (criterion 10.2).
+    let settings_file = store.dir().join("config.json");
+    let settings: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&settings_file).expect("the settings file"))
+            .expect("the settings file is JSON");
+    assert_eq!(settings["RAGFLOW_BASE_URL"], fake.base_url());
+    assert_eq!(settings["RAGFLOW_API_KEY"], RAGFLOW_KEY);
+    assert!(!stdout.contains(RAGFLOW_KEY), "{stdout}");
+
+    // The entry of Claude Desktop names the program and the settings file (criterion
+    // 2.1), and the other server of the file stays.
+    let entry: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(&config).expect("the configuration of Claude Desktop"),
+    )
+    .expect("the configuration is JSON");
+    let ragflow = &entry["mcpServers"]["ragflow"];
+    assert_eq!(
+        PathBuf::from(ragflow["command"].as_str().expect("the command")),
+        dirs.program_path()
+    );
+    assert_eq!(
+        PathBuf::from(
+            ragflow["env"]["RAGFLOW_CONFIG_PATH"]
+                .as_str()
+                .expect("the settings file")
+        ),
+        settings_file
+    );
+    assert_eq!(entry["mcpServers"]["other"]["command"], "other");
+
+    // The program is at its permanent place (criterion 9.4), and nothing was put on
+    // `PATH`.
+    assert!(std::fs::read(dirs.program_path()).is_ok());
+    let on_path = std::fs::read_dir(home.folder.path().join("bin"))
+        .expect("the folder of PATH")
+        .count();
+    assert_eq!(on_path, 0);
+
+    // The check ran: the server of the entry answered through the fake RAGFlow, and the
+    // step left to the user is named (criteria 7.5 and 7.6).
+    assert!(stdout.contains(CLAUDE_DESKTOP_SET_UP), "{stdout}");
+    assert!(stdout.contains("Restart Claude Desktop"), "{stdout}");
+    assert!(
+        !fake.requests_to("GET", "/api/v1/datasets").is_empty(),
+        "{stdout}"
+    );
+
+    // The record names the release, the one agent that was found, and its check.
+    let record = store.load().expect("the record loads").expect("a record");
+    assert_eq!(
+        record.release.as_ref().map(|release| release.as_str()),
+        Some("v0.0.0")
+    );
+    assert_eq!(
+        record.agents.keys().copied().collect::<Vec<_>>(),
+        [AgentId::ClaudeDesktop]
+    );
+    assert!(record.agents[&AgentId::ClaudeDesktop].last_check.is_some());
 }
 
 /// A folder that stands for the home folder of the user, with the variables that say

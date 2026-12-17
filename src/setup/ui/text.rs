@@ -541,6 +541,79 @@ pub const BROUGHT_NOT_NEWER: &str = "The install command brings {brought}, which
 pub const NOT_NEWEST: &str = "{tag} is not the newest stable release this run found, so it \
     was not installed. Nothing was changed.";
 
+// The numbered prompts and the run without a terminal (task 7.4; criteria 5.5, 5.6
+// and 5.7).
+
+/// One agent of the home screen as the numbered prompts list it: its state,
+/// or its last check once there is one. Contains `{agent}` and `{state}`;
+/// see [`home_row`].
+pub const HOME_ROW: &str = "{agent}: {state}";
+
+/// A numbered line of a screen: the number and what it names. Contains
+/// `{number}` and `{choice}`; see [`numbered`].
+pub const NUMBERED: &str = "{number}) {choice}";
+
+/// The mark of an agent, or of a profile of Claude Desktop, that is chosen, as
+/// the numbered prompts show it.
+pub const TICKED: &str = "[x]";
+
+/// The mark of an agent, or of a profile of Claude Desktop, that is not chosen.
+pub const UNTICKED: &str = "[ ]";
+
+/// What the numbered prompts answer on the home screen.
+pub const HELP_HOME: &str = "Type the number of what to do, or q to quit.";
+
+/// What the numbered prompts answer on the settings screen.
+pub const HELP_SETTINGS: &str = "Type the number of a value to change it. Press Enter to go \
+    on, b to go back, or q to quit.";
+
+/// What the numbered prompts answer on the agents screen.
+pub const HELP_AGENTS: &str = "Type the number of an agent to tick or untick it. Press Enter \
+    to go on, b to go back, or q to quit.";
+
+/// What the numbered prompts answer on the review screen.
+pub const HELP_REVIEW: &str = "Type d and the number of a change, like d 1, to see its \
+    difference. Type y to make these changes, b to go back, or q to quit.";
+
+/// The prompt under every question of the numbered prompts.
+pub const ANSWER_PROMPT: &str = "Your answer:";
+
+/// What was typed is none of the choices of the screen; the question comes
+/// again.
+pub const BAD_CHOICE: &str = "That is not one of the choices.";
+
+/// The line under a question of the numbered prompts once it was answered,
+/// when the answer may be shown again. Contains `{answer}`; see
+/// [`answer_given`].
+pub const ANSWER_GIVEN: &str = "Your answer: {answer}";
+
+/// The line under a question of the numbered prompts once a key was typed
+/// for it: the answer is never shown (criterion 2.8).
+pub const ANSWER_HIDDEN: &str = "Your answer is taken, and it is not shown.";
+
+/// The run without a terminal: nobody can answer, so nothing is asked.
+pub const NO_TERMINAL: &str = "There is no terminal window to ask in, so setup does not ask: \
+    it installs the server into every agent it finds, with the settings of this \
+    environment.";
+
+/// [`HOME_ROW`] with the agent and what the line shows for it.
+pub fn home_row(agent: &str, state: &str) -> String {
+    fill(HOME_ROW, &[("agent", agent), ("state", state)])
+}
+
+/// [`NUMBERED`] with the number and its line.
+pub fn numbered(number: usize, choice: &str) -> String {
+    fill(
+        NUMBERED,
+        &[("number", &number.to_string()), ("choice", choice)],
+    )
+}
+
+/// [`ANSWER_GIVEN`] with the answer that was typed.
+pub fn answer_given(answer: &str) -> String {
+    fill(ANSWER_GIVEN, &[("answer", answer)])
+}
+
 /// Fills the `{key}` placeholders of `template` with their values.
 fn fill(template: &str, values: &[(&str, &str)]) -> String {
     values
@@ -949,4 +1022,17 @@ pub const ALL: &[&str] = &[
     UPDATE_FAILED,
     BROUGHT_NOT_NEWER,
     NOT_NEWEST,
+    HOME_ROW,
+    NUMBERED,
+    TICKED,
+    UNTICKED,
+    HELP_HOME,
+    HELP_SETTINGS,
+    HELP_AGENTS,
+    HELP_REVIEW,
+    ANSWER_PROMPT,
+    BAD_CHOICE,
+    ANSWER_GIVEN,
+    ANSWER_HIDDEN,
+    NO_TERMINAL,
 ];
