@@ -297,7 +297,12 @@ fn a_settings_file_that_others_could_read_is_written_again_for_the_owner_only() 
     );
     assert_eq!(
         home.actions,
-        [HomeAction::Install, HomeAction::Change, HomeAction::Check]
+        [
+            HomeAction::Install,
+            HomeAction::Change,
+            HomeAction::Check,
+            HomeAction::Remove
+        ]
     );
     assert_eq!(flow.begin(&HomeAction::Install), Next::Review);
     let review = flow.review();

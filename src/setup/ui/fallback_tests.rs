@@ -648,7 +648,12 @@ fn a_second_run_offers_change_and_check_again_and_not_install() {
 fn only_the_update_is_announced_before_it_begins() {
     // The actions that begin at once say nothing first; the update downloads, so
     // its line comes before `begin` (task 8.1).
-    for action in [HomeAction::Install, HomeAction::Change, HomeAction::Check] {
+    for action in [
+        HomeAction::Install,
+        HomeAction::Change,
+        HomeAction::Check,
+        HomeAction::Remove,
+    ] {
         assert_eq!(announcement(&action), None, "{action:?}");
     }
     assert_eq!(
