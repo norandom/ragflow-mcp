@@ -24,7 +24,7 @@ use super::flow_install::settings_path;
 use super::flow_select::Selection;
 use super::text;
 use crate::setup::agents::AgentId;
-use crate::setup::plan::{Change, Plan, target_file};
+use crate::setup::plan::{Action, Change, Plan, target_file};
 use crate::setup::record::Target;
 
 /// A plan and the agents that could not be planned.
@@ -33,6 +33,9 @@ pub(super) struct Planned {
     pub(super) plan: Plan,
     /// One agent and why it could not be planned.
     pub(super) problems: Vec<(AgentId, String)>,
+    /// A removal (task 8.2): the plan comes from the record only, and `confirm`
+    /// ends with the record deleted.
+    pub(super) removal: bool,
 }
 
 impl Planned {
@@ -104,11 +107,18 @@ impl Flow {
         self.planned = Some(self.plan_for(&selection));
     }
 
-    /// The review screen of the last [`Flow::make_plan`], or an empty one.
+    /// The review screen of the last [`Flow::make_plan`], or an empty one. The review of
+    /// a removal (task 8.2) lists the record that goes last.
     pub fn review(&self) -> ReviewView {
         self.planned
             .as_ref()
-            .map_or_else(ReviewView::empty, |planned| self.review_of(planned))
+            .map_or_else(ReviewView::empty, |planned| {
+                if planned.removal {
+                    self.removal_review(planned)
+                } else {
+                    self.review_of(planned)
+                }
+            })
     }
 
     /// The difference of the change at `index` of the plan, with the home
@@ -209,7 +219,11 @@ impl Flow {
                 Err(problem) => problems.push((id, problem.to_string())),
             }
         }
-        Planned { plan, problems }
+        Planned {
+            plan,
+            problems,
+            removal: false,
+        }
     }
 
     /// One line per agent that could not be planned.
@@ -223,7 +237,7 @@ impl Flow {
     /// The changes grouped by file, in the order the files first appear. The
     /// settings file is one line without its contents
     /// ([`text::review_hidden`]).
-    fn groups(&self, plan: &Plan) -> Vec<FileGroup> {
+    pub(super) fn groups(&self, plan: &Plan) -> Vec<FileGroup> {
         let settings = settings_path(&self.deps);
         let mut files: Vec<PathBuf> = Vec::new();
         let mut groups: Vec<FileGroup> = Vec::new();
@@ -241,11 +255,14 @@ impl Flow {
                 }
             };
             let owner_only = change.owner_only;
-            let summary = if owner_only && change.file == settings {
-                text::review_hidden(&self.shown(&change.file.display().to_string()))
-            } else {
-                self.shown(&change.summary)
-            };
+            // A removal names the settings file it deletes (task 8.2); an install
+            // shows the file as one line without its contents.
+            let summary =
+                if owner_only && change.file == settings && change.action != Action::Remove {
+                    text::review_hidden(&self.shown(&change.file.display().to_string()))
+                } else {
+                    self.shown(&change.summary)
+                };
             let drifted = self
                 .loaded
                 .drift

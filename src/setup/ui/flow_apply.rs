@@ -65,6 +65,11 @@ impl Flow {
         let Some(planned) = self.planned.take() else {
             return;
         };
+        if planned.removal {
+            // A removal ends with the record deleted (task 8.2).
+            self.confirm_removal(&planned);
+            return;
+        }
         let settings = settings_path(&self.deps);
         // Asked before the change is applied and shown after the write
         // (criterion 10.3).
@@ -236,7 +241,12 @@ impl Flow {
 
     /// What became of one part of the plan, in one line: nothing for a part
     /// that changed no byte.
-    fn outcome_line(&self, scope: Scope, outcome: &Outcome, changed: usize) -> Option<String> {
+    pub(super) fn outcome_line(
+        &self,
+        scope: Scope,
+        outcome: &Outcome,
+        changed: usize,
+    ) -> Option<String> {
         let label = match scope {
             Scope::Agent(id) => id.label(),
             Scope::Install => text::THE_INSTALL,

@@ -40,6 +40,7 @@ use super::flow::{
     AgentRow, Choice, Field, Flow, HomeAction, HomeView, Newest, Next, Question, ReviewView,
 };
 use super::text;
+use super::text_remove;
 use super::text_update;
 use crate::setup::release::ReleaseSource;
 use crate::setup::release_latest::latest_release;
@@ -271,6 +272,7 @@ enum Screen {
     Settings,
     Agents,
     Review,
+    Removal,
     Progress,
 }
 
@@ -397,6 +399,7 @@ fn session(flow: &mut Flow, c: &mut Console) -> u8 {
             Screen::Settings => settings(flow, c),
             Screen::Agents => agents(flow, c),
             Screen::Review => review(flow, c),
+            Screen::Removal => removal(flow, c),
             Screen::Progress => progress(flow, c),
         };
         match go {
@@ -485,6 +488,7 @@ fn announcement(action: &HomeAction) -> Option<String> {
         HomeAction::Install => None,
         HomeAction::Change => None,
         HomeAction::Check => None,
+        HomeAction::Remove => None,
         HomeAction::Update(tag) => Some(text_update::downloading(tag.as_str())),
     }
 }
@@ -497,6 +501,7 @@ fn after_begin(flow: &mut Flow, action: &HomeAction) -> Go {
         Next::Settings => Go::To(Screen::Settings),
         Next::Agents => Go::To(Screen::Agents),
         Next::Review => Go::To(Screen::Review),
+        Next::Removal => Go::To(Screen::Removal),
         Next::Progress => Go::To(Screen::Progress),
     }
 }
@@ -573,7 +578,59 @@ fn leave_settings(flow: &mut Flow) -> Go {
         Next::Settings => Go::Stay,
         Next::Agents => Go::To(Screen::Agents),
         Next::Review => Go::To(Screen::Review),
+        // The settings never lead to the removal.
+        Next::Removal => Go::To(Screen::Home),
         Next::Progress => Go::To(Screen::Progress),
+    }
+}
+
+/// The screen of the removal (task 8.2): what it takes out and the question
+/// about the settings file (criterion 8.6). `y` deletes the settings file too,
+/// `n` and Enter keep it, and the review follows; `b` goes back, `q` and the
+/// end of the input leave, with nothing changed (criterion 8.8).
+fn removal(flow: &mut Flow, c: &mut Console) -> Go {
+    let view = flow.removal();
+    c.say("");
+    for line in &view.intro {
+        c.say(line);
+    }
+    if let Some(agent) = &view.in_use_by {
+        c.say(&text_remove::kept_in_use(agent));
+    }
+    loop {
+        if let Some(question) = view.question {
+            c.say(question);
+            c.say(if view.delete_settings {
+                text_remove::DELETE_SETTINGS
+            } else {
+                text_remove::KEEP_SETTINGS
+            });
+            c.say(text_remove::HELP);
+        }
+        let Some(line) = c.ask(text::ANSWER_PROMPT) else {
+            return Go::Exit(EXIT_CANCELLED);
+        };
+        match line.trim().to_lowercase().as_str() {
+            "y" | "yes" if view.question.is_some() => {
+                flow.answer_removal(true);
+                return leave_removal(flow);
+            }
+            "n" | "no" if view.question.is_some() => {
+                flow.answer_removal(false);
+                return leave_removal(flow);
+            }
+            "" => return leave_removal(flow),
+            "b" | "back" => return Go::Back,
+            "q" | "quit" => return Go::Exit(EXIT_CANCELLED),
+            _ => c.say(text::BAD_CHOICE),
+        }
+    }
+}
+
+fn leave_removal(flow: &mut Flow) -> Go {
+    match flow.leave_removal() {
+        Next::Review => Go::To(Screen::Review),
+        _ => Go::Back,
     }
 }
 

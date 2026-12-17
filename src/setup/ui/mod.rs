@@ -46,7 +46,7 @@ mod flow_select;
 mod flow_settings;
 mod flow_update;
 pub mod text;
-mod text_remove;
+pub mod text_remove;
 pub mod text_update;
 pub mod update;
 
@@ -62,7 +62,7 @@ use crate::setup::release::ReleaseSource;
 use crate::setup::release_keys::trusted_release_keys;
 use crate::setup::release_local::LocalRelease;
 use crate::setup::release_target::Target;
-use crate::setup::running::used_by_other_process;
+use crate::setup::running::run_by;
 use crate::setup::user_path::{UserPathStore, process_store};
 
 use flow::{ModelTester, ServerModelTester};
@@ -180,9 +180,9 @@ impl Releases {
     }
 }
 
-/// Whether a program other than this one runs the program at a path: the server that an
-/// agent started, another window.
-pub type InUse = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
+/// The programs, by name, that run the program at a path in other processes: the server that an
+/// agent started, another window. Empty when none does.
+pub type InUse = Arc<dyn Fn(&Path) -> Vec<String> + Send + Sync>;
 
 /// The clock that names a run: the UTC time a plan is made at, which names
 /// the folder of its backups (design.md §3). The real one is the wall
@@ -222,8 +222,8 @@ pub struct Deps {
     /// The test of the model of query deepening (criterion 2.7): the real one,
     /// through the provider of the server, or a double in tests.
     pub model: Arc<dyn ModelTester>,
-    /// Whether another process still runs the installed program: a removal keeps it then
-    /// (criterion 8.7).
+    /// The programs that still run the installed program in other processes: a removal keeps
+    /// it then and names them (criterion 8.7).
     pub in_use: InUse,
 }
 
@@ -261,7 +261,7 @@ fn process_deps(args: &SetupArgs) -> Option<Deps> {
         now: Arc::new(UtcTimestamp::now),
         probe: Arc::new(ServerProbe),
         model: Arc::new(ServerModelTester),
-        in_use: Arc::new(used_by_other_process),
+        in_use: Arc::new(run_by),
     };
     if let Some(dir) = &args.release_dir {
         // `run` made sure that the folder is a folder before anything was read.
@@ -271,7 +271,7 @@ fn process_deps(args: &SetupArgs) -> Option<Deps> {
 }
 
 /// Whether two paths name the same file, also through links.
-fn same_file(a: &Path, b: &Path) -> bool {
+pub(super) fn same_file(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(a), Ok(b)) => a == b,
         // One of them is not there: the paths as they were given.
@@ -548,7 +548,13 @@ mod tests {
             }),
             probe: Arc::new(ServerProbe),
             model: Arc::new(ServerModelTester),
-            in_use: Arc::new(|_| false),
+            in_use: Arc::new(|path| {
+                if path.ends_with("ragflow-claude-mcp") {
+                    vec!["codex".to_owned()]
+                } else {
+                    Vec::new()
+                }
+            }),
         };
         assert_eq!(deps.env.home(), home);
         assert_eq!(deps.store.dir(), Path::new("/nowhere"));
@@ -558,8 +564,7 @@ mod tests {
         assert_eq!(deps.version.as_str(), "v0.4.0");
         assert_eq!((deps.now)().as_str(), "2026-12-17T10:00:00Z");
         assert!(deps.releases.keys.is_empty());
-        let used = (deps.in_use)(&deps.binary);
-        assert!(!used);
+        assert_eq!((deps.in_use)(&deps.binary), ["codex"]);
         let clone = deps.clone();
         assert_eq!(clone.store, deps.store);
         assert_eq!(clone.binary, deps.binary);
@@ -582,7 +587,11 @@ mod tests {
 
     #[test]
     fn every_text_is_one_paragraph() {
-        for text in text::ALL.iter().chain(text_update::ALL) {
+        for text in text::ALL
+            .iter()
+            .chain(text_update::ALL)
+            .chain(text_remove::ALL)
+        {
             assert!(!text.is_empty());
             assert_eq!(
                 text.trim_start(),
@@ -602,6 +611,7 @@ mod tests {
         // Every text of the module is listed; a text that is added goes into `ALL` too.
         assert_eq!(text::ALL.len(), 151);
         assert_eq!(text_update::ALL.len(), 15);
+        assert_eq!(text_remove::ALL.len(), 21);
         for listed in [
             text::BAD_ARGUMENT,
             text::NEEDS_TERMINAL,
@@ -614,7 +624,11 @@ mod tests {
 
     #[test]
     fn no_text_holds_a_key() {
-        for text in text::ALL.iter().chain(text_update::ALL) {
+        for text in text::ALL
+            .iter()
+            .chain(text_update::ALL)
+            .chain(text_remove::ALL)
+        {
             assert!(!text.contains("sk-"), "{text:?}");
             for word in words_before_a_colon(text) {
                 assert!(
@@ -635,7 +649,11 @@ mod tests {
 
     #[test]
     fn no_text_holds_a_path_of_a_machine() {
-        for text in text::ALL.iter().chain(text_update::ALL) {
+        for text in text::ALL
+            .iter()
+            .chain(text_update::ALL)
+            .chain(text_remove::ALL)
+        {
             for part in [
                 "/home/", "/Users/", "C:\\", "C:/", "AppData", ".local/", ".claude", ".codex",
                 "Library/",

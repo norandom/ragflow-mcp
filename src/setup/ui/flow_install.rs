@@ -130,7 +130,7 @@ impl Flow {
     }
 
     /// How many folders the recorded copy of the program created.
-    fn recorded_folders(&self, program: &Path) -> u32 {
+    pub(super) fn recorded_folders(&self, program: &Path) -> u32 {
         let target = Target::Binary {
             path: program.to_path_buf(),
         };

@@ -120,7 +120,7 @@ fn the_home_screen_offers_the_update_only_when_the_newest_is_newer() {
         );
         assert_eq!(
             home.actions[1..],
-            [HomeAction::Change, HomeAction::Check],
+            [HomeAction::Change, HomeAction::Check, HomeAction::Remove],
             "{newest}"
         );
         // The agents are current, the program is not: the home screen says so.
@@ -147,7 +147,7 @@ fn the_home_screen_offers_the_update_only_when_the_newest_is_newer() {
         let home = fx.flow(newest.clone()).home();
         assert_eq!(
             home.actions,
-            [HomeAction::Change, HomeAction::Check],
+            [HomeAction::Change, HomeAction::Check, HomeAction::Remove],
             "{newest:?}"
         );
         assert!(
@@ -288,7 +288,7 @@ fn the_update_action_replaces_the_program_keeps_the_rest_and_checks_again() {
     );
     assert_eq!(
         flow.home().actions,
-        [HomeAction::Change, HomeAction::Check],
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove],
         "nothing is left to install in this run"
     );
     assert!(flow.deps.install_from.is_none());
@@ -297,7 +297,10 @@ fn the_update_action_replaces_the_program_keeps_the_rest_and_checks_again() {
     fx.deps.install_from = None;
     let home = fx.flow(Newest::Known(tag("v9.9.9"))).home();
     assert_eq!(home.installed, "Installed: v9.9.9");
-    assert_eq!(home.actions, [HomeAction::Change, HomeAction::Check]);
+    assert_eq!(
+        home.actions,
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+    );
     assert!(
         !home.notes.contains(&text::BINARY_CHANGED.to_owned()),
         "{:?}",

@@ -568,7 +568,10 @@ fn a_second_install_changes_nothing() {
         "{:?}",
         home.notes
     );
-    assert_eq!(home.actions, [HomeAction::Change, HomeAction::Check]);
+    assert_eq!(
+        home.actions,
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+    );
     for row in &home.rows {
         assert_eq!(row.state, AgentState::SetUp);
         assert_eq!(row.state_text(), text::STATE_SET_UP);
@@ -772,7 +775,12 @@ fn an_entry_changed_outside_the_installer_is_asked_about() {
     assert!(!home.notes.contains(&text::REVIEW_NOTHING.to_owned()));
     assert_eq!(
         home.actions,
-        [HomeAction::Install, HomeAction::Change, HomeAction::Check]
+        [
+            HomeAction::Install,
+            HomeAction::Change,
+            HomeAction::Check,
+            HomeAction::Remove
+        ]
     );
 
     // The review names the change above its list and marks its item, before
@@ -1557,7 +1565,10 @@ fn the_recorded_selection_is_the_one_of_the_record() {
     flow.confirm();
     assert_eq!(flow.exit_code(), 0, "{:?}", flow.progress());
     let home = fx.flow(Newest::Unknown).home();
-    assert_eq!(home.actions, [HomeAction::Change, HomeAction::Check]);
+    assert_eq!(
+        home.actions,
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+    );
     assert_eq!(home.rows[2].state, AgentState::NotSetUp);
     assert_eq!(home.rows[2].last_check, text::CHECK_NEVER);
 
@@ -1610,7 +1621,10 @@ fn the_program_of_the_record_is_hashed_again_at_each_start() {
         "{:?}",
         home.notes
     );
-    assert_eq!(home.actions, [HomeAction::Change, HomeAction::Check]);
+    assert_eq!(
+        home.actions,
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+    );
 
     std::fs::remove_file(&fx.deps.binary).expect("deleted outside the installer");
     let home = fx.flow(Newest::Unknown).home();
@@ -1619,7 +1633,10 @@ fn the_program_of_the_record_is_hashed_again_at_each_start() {
         "{:?}",
         home.notes
     );
-    assert_eq!(home.actions, [HomeAction::Change, HomeAction::Check]);
+    assert_eq!(
+        home.actions,
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+    );
 }
 
 #[test]
@@ -2203,7 +2220,10 @@ fn the_home_screen_is_truthful_after_a_confirm() {
     let home = flow.home();
     assert_eq!(home.title, "ragflow-claude-mcp v0.4.0 is set up");
     assert_eq!(home.installed, "Installed: v0.4.0");
-    assert_eq!(home.actions, [HomeAction::Change, HomeAction::Check]);
+    assert_eq!(
+        home.actions,
+        [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+    );
     assert!(
         home.notes.contains(&text::REVIEW_NOTHING.to_owned()),
         "{:?}",
@@ -2238,7 +2258,8 @@ fn the_home_screen_is_truthful_after_a_confirm() {
     let home = flow.home();
     assert_eq!(home.title, "ragflow-claude-mcp v0.4.0 is not set up yet");
     assert!(!home.notes.contains(&text::REVIEW_NOTHING.to_owned()));
-    assert_eq!(home.actions, [HomeAction::Install]);
+    // The record stays (the program and the settings file were kept), so Remove applies.
+    assert_eq!(home.actions, [HomeAction::Install, HomeAction::Remove]);
     assert!(
         home.rows
             .iter()

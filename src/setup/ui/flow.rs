@@ -64,6 +64,7 @@ use crate::setup::settings::{self, Current};
 
 pub use super::flow_apply::Progress;
 pub use super::flow_home::{AgentRow, AgentState, HomeAction, HomeView};
+pub use super::flow_remove::RemovalView;
 pub use super::flow_review::{FileGroup, ReviewItem, ReviewView};
 pub use super::flow_select::{Choice, Selection};
 pub use super::flow_settings::{
@@ -80,6 +81,8 @@ pub enum Next {
     Agents,
     /// The review screen: the plan is made.
     Review,
+    /// The screen of the removal: the question about the settings file (task 8.2).
+    Removal,
     /// The progress screen: the results are in [`Flow::progress`].
     Progress,
 }
@@ -143,6 +146,9 @@ pub struct Flow {
     pub(super) problem: Option<String>,
     pub(super) planned: Option<Planned>,
     pub(super) progress: Option<Progress>,
+    /// Whether a removal deletes the settings file too: the answer to the question of
+    /// criterion 8.6 (task 8.2).
+    pub(super) delete_settings: bool,
 }
 
 impl Flow {
@@ -186,6 +192,7 @@ impl Flow {
             problem: None,
             planned: None,
             progress: None,
+            delete_settings: false,
         };
         flow.refresh();
         flow

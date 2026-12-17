@@ -1,4 +1,4 @@
-//! Whether another process runs the program, ported from mmhmem
+//! Whether another process runs the program, and which one, ported from mmhmem
 //! (`src/setup/running.rs` of that project, Apache-2.0; task 2.8).
 //!
 //! Spec: `.kiro/specs/agent-setup`, criterion 8.7: on Windows the program
@@ -11,18 +11,26 @@
 //! deferred delete only works when no *other* process (an AI tool's
 //! `ragflow-claude-mcp` server on stdio, a second window) still runs the
 //! program, and it cannot report a failure. So the removal asks first:
-//! [`used_by_other_process`] lists the running processes and compares their
-//! program paths with the installed one, leaving out this process. Processes
-//! this user may not inspect are not seen.
+//! [`run_by`] lists the running processes and compares their program paths
+//! with the installed one, leaving out this process, and names who runs each
+//! one. Processes this user may not inspect are not seen.
 //!
 //! On Unix a running program's file can be deleted at once, so the answer
-//! is always `false` there.
+//! is always empty there.
 
 use std::path::Path;
 
+/// The names of the programs that run the program at `program` in other
+/// processes: for each one, the agent among the processes that started it (a
+/// tool starts its servers through a shell), else the process that runs it.
+/// Lower case, without `.exe`. Empty when none does.
+pub fn run_by(program: &Path) -> Vec<String> {
+    imp::run_by(program)
+}
+
 /// True when a process other than this one runs the program at `program`.
 pub fn used_by_other_process(program: &Path) -> bool {
-    imp::used_by_other_process(program)
+    !imp::run_by(program).is_empty()
 }
 
 /// What differs between Unix and Windows.
@@ -30,8 +38,8 @@ pub fn used_by_other_process(program: &Path) -> bool {
 mod imp {
     use std::path::Path;
 
-    pub(super) fn used_by_other_process(_program: &Path) -> bool {
-        false
+    pub(super) fn run_by(_program: &Path) -> Vec<String> {
+        Vec::new()
     }
 }
 
@@ -52,6 +60,14 @@ mod imp {
         QueryFullProcessImageNameW,
     };
 
+    /// The names, without `.exe`, of the programs an agent runs: a server
+    /// found under one of them was started by that agent.
+    const AGENTS: [&str; 5] = ["claude", "codex", "opencode", "agy", "antigravity"];
+
+    /// How far up the ancestors of a server the agent that started it is
+    /// looked for: a tool may start it through two shells.
+    const MAX_ANCESTORS: usize = 4;
+
     /// Closes a handle when dropped.
     struct Owned(HANDLE);
 
@@ -63,42 +79,109 @@ mod imp {
         }
     }
 
-    pub(super) fn used_by_other_process(program: &Path) -> bool {
+    /// One line of the table of processes: its id, the id of the process that
+    /// started it, and the name of its program.
+    struct Row {
+        pid: u32,
+        parent: u32,
+        name: String,
+    }
+
+    pub(super) fn run_by(program: &Path) -> Vec<String> {
         let Ok(wanted) = std::fs::canonicalize(program) else {
-            return false;
+            return Vec::new();
         };
-        let Some(name) = wanted
+        let Some(wanted_name) = wanted
             .file_name()
-            .map(|n| n.to_string_lossy().to_lowercase())
+            .map(|name| stem(&name.to_string_lossy().to_lowercase()))
         else {
-            return false;
+            return Vec::new();
         };
+        let Some(table) = table() else {
+            return Vec::new();
+        };
+        // SAFETY: plain call.
+        let me = unsafe { GetCurrentProcessId() };
+        let mut found: Vec<String> = Vec::new();
+        for row in &table {
+            if row.pid == me
+                || row.name != wanted_name
+                || !image_path(row.pid).is_some_and(|path| same(&path, &wanted))
+            {
+                continue;
+            }
+            let holder = holder(&table, row);
+            if !found.contains(&holder) {
+                found.push(holder);
+            }
+        }
+        found
+    }
+
+    /// Every process this user may see, once.
+    fn table() -> Option<Vec<Row>> {
         // SAFETY: plain call; the result is checked before use.
         let snapshot = unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) };
         if snapshot == INVALID_HANDLE_VALUE || snapshot.is_null() {
-            return false;
+            return None;
         }
         let snapshot = Owned(snapshot);
-        // SAFETY: plain call.
-        let me = unsafe { GetCurrentProcessId() };
         // SAFETY: an all-zero PROCESSENTRY32W is valid; dwSize is set below.
         let mut entry: PROCESSENTRY32W = unsafe { std::mem::zeroed() };
         entry.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut rows: Vec<Row> = Vec::new();
         // SAFETY: `snapshot` is a valid snapshot handle, `entry` a valid out
         // pointer with its size set.
         let mut more = unsafe { Process32FirstW(snapshot.0, &mut entry) } != 0;
         while more {
-            let pid = entry.th32ProcessID;
-            if pid != me
-                && exe_name(&entry.szExeFile) == name
-                && image_path(pid).is_some_and(|p| same(&p, &wanted))
-            {
-                return true;
-            }
+            rows.push(Row {
+                pid: entry.th32ProcessID,
+                parent: entry.th32ParentProcessID,
+                name: stem(&exe_name(&entry.szExeFile)),
+            });
             // SAFETY: as for Process32FirstW.
             more = unsafe { Process32NextW(snapshot.0, &mut entry) } != 0;
         }
-        false
+        Some(rows)
+    }
+
+    /// Who runs `server`: the nearest ancestor whose program is an agent
+    /// (`claude-desktop` for the `claude` of the Claude Desktop app), else
+    /// the process that started it, else the name of the server itself.
+    fn holder(table: &[Row], server: &Row) -> String {
+        let mut pid = server.parent;
+        let mut first: Option<String> = None;
+        for _ in 0..MAX_ANCESTORS {
+            let Some(row) = table
+                .iter()
+                .find(|row| row.pid == pid && row.pid != server.pid)
+            else {
+                break;
+            };
+            if first.is_none() {
+                first = Some(row.name.clone());
+            }
+            if AGENTS.contains(&row.name.as_str()) {
+                let desktop = row.name == "claude"
+                    && image_path(row.pid).is_some_and(|path| {
+                        path.to_string_lossy()
+                            .to_lowercase()
+                            .contains("anthropicclaude")
+                    });
+                return if desktop {
+                    "claude-desktop".to_owned()
+                } else {
+                    row.name.clone()
+                };
+            }
+            pid = row.parent;
+        }
+        first.unwrap_or_else(|| server.name.clone())
+    }
+
+    /// A program name without its `.exe`.
+    fn stem(name: &str) -> String {
+        name.strip_suffix(".exe").unwrap_or(name).to_owned()
     }
 
     /// The lower-case file name in a NUL-terminated UTF-16 buffer.
@@ -138,11 +221,12 @@ mod imp {
 mod tests {
     use std::process::{Command, Stdio};
 
-    use super::used_by_other_process;
+    use super::{run_by, used_by_other_process};
 
     /// A copy of `cmd.exe` named `ragflow-claude-mcp.exe` waits on its open
     /// stdin; while it runs, its file is in use by another process, and
-    /// after it ends it is not. This test process itself never counts.
+    /// after it ends it is not. This test process itself never counts. The
+    /// process that started the copy is not an agent, so it is named.
     #[test]
     fn a_running_copy_is_seen_and_this_process_is_not() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -160,11 +244,21 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(100));
             used_by_other_process(&copy)
         });
+        let holders = run_by(&copy);
         child.kill().expect("kill");
         child.wait().expect("wait");
         assert!(seen, "the running copy was not seen");
-        assert!(!used_by_other_process(&copy));
+        assert_eq!(holders.len(), 1, "{holders:?}");
         let me = std::env::current_exe().expect("current exe");
-        assert!(!used_by_other_process(&me));
+        assert_eq!(
+            holders[0],
+            me.file_stem()
+                .expect("name")
+                .to_string_lossy()
+                .to_lowercase(),
+            "the process that started the copy is named"
+        );
+        assert!(!used_by_other_process(&copy));
+        assert!(run_by(&me).is_empty());
     }
 }

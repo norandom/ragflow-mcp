@@ -30,6 +30,8 @@ pub enum HomeAction {
     Change,
     /// Run the functional check again (criterion 7.7).
     Check,
+    /// Take out what the record says was added (task 8.2; criteria 8.5 to 8.8).
+    Remove,
 }
 
 impl HomeAction {
@@ -40,6 +42,7 @@ impl HomeAction {
             Self::Update(tag) => text::update_to(tag.as_str()),
             Self::Change => text::ACTION_CHANGE.to_owned(),
             Self::Check => text::ACTION_CHECK.to_owned(),
+            Self::Remove => text::ACTION_REMOVE.to_owned(),
         }
     }
 }
@@ -183,6 +186,7 @@ impl Flow {
         self.refresh();
         match action {
             HomeAction::Update(tag) => self.update_from_home(tag),
+            HomeAction::Remove => self.plan_removal(),
             HomeAction::Check => {
                 self.run_check();
                 Next::Progress
@@ -251,7 +255,8 @@ impl Flow {
     /// is newer than the installed one, something is installed, and this program
     /// has a key and a release to update from; Install when nothing is installed
     /// and an agent was found, or when the recorded choices are not current;
-    /// Change and Check again when something is installed.
+    /// Change and Check again when something is installed; Remove when a record
+    /// exists, whatever it holds (task 8.2).
     fn actions(&self) -> Vec<HomeAction> {
         let installed = self.is_installed();
         let install = if installed {
@@ -269,6 +274,9 @@ impl Flow {
         }
         if installed {
             actions.extend([HomeAction::Change, HomeAction::Check]);
+        }
+        if self.loaded.record.is_some() {
+            actions.push(HomeAction::Remove);
         }
         actions
     }

@@ -159,6 +159,56 @@ fn record_of(fx: &Fx) -> crate::setup::record::InstallRecord {
         .expect("a record")
 }
 
+/// The removal through the prompts (task 8.2): Remove is the third action of an
+/// installed home, the question about the settings file takes `y` (criterion 8.6),
+/// the review confirms (criterion 8.8), and the program, the settings file and the
+/// record are gone while the files of the agents stay.
+#[test]
+fn a_removal_through_the_numbered_prompts_takes_out_what_setup_added() {
+    let fx = with_clis();
+    install(&fx);
+    let agents = fx.home.home().join(".codex").join("config.toml");
+    assert!(agents.is_file());
+    let (code, out, _) = session(&fx, "3\ny\ny\n\n");
+    assert_eq!(code, EXIT_OK, "{out}");
+    for sentence in [
+        "This takes out everything setup added",
+        "Delete your settings file too? It holds your RAGFlow address and keys. [y/N]",
+        "Your settings file is deleted too.",
+        "ragflow-claude-mcp was removed.",
+    ] {
+        assert!(out.contains(sentence), "{sentence:?} is missing:\n{out}");
+    }
+    assert!(!fx.deps.binary.exists());
+    assert!(!fx.settings().exists());
+    assert!(!fx.deps.store.record_path().exists());
+    assert!(agents.is_file());
+    assert!(!out.contains("other-token-not-a-real-one"), "{out}");
+}
+
+/// `q`, `b`, the end of the input and `n` at the review, after the question about the
+/// settings file, are a cancel (criterion 8.8): nothing was changed.
+#[test]
+fn quitting_at_the_question_about_the_settings_file_changes_nothing() {
+    let fx = with_clis();
+    install(&fx);
+    let before = fx.digest();
+    for script in [
+        "3\n".to_owned(),
+        "3\nq\n".to_owned(),
+        "3\nb\nq\n".to_owned(),
+        "3\ny\nn\n".to_owned(),
+    ] {
+        let (code, out, _) = session(&fx, &script);
+        assert_eq!(code, EXIT_CANCELLED, "{script:?}\n{out}");
+        assert!(
+            out.trim_end().ends_with(text::NOTHING_CHANGED),
+            "{script:?}\n{out}"
+        );
+        assert_eq!(fx.digest(), before, "{script:?} changed files");
+    }
+}
+
 #[test]
 fn quitting_at_any_screen_before_the_confirm_changes_nothing() {
     let fx = with_clis();

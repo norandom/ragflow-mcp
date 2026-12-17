@@ -19,6 +19,7 @@ use ratatui::widgets::{Block, Padding, Paragraph};
 use super::app::{App, Screen};
 use super::flow::{Choice, Flow, HomeView};
 use super::text;
+use super::text_remove;
 
 /// The column of the name of an agent in the table of the home screen.
 const AGENT_COLUMN: usize = 16;
@@ -255,6 +256,7 @@ impl App {
                 _ => text::TITLE_REVIEW.to_owned(),
             },
             Screen::Progress => text::TITLE_PROGRESS.to_owned(),
+            Screen::Removal => text_remove::TITLE.to_owned(),
         }
     }
 
@@ -270,6 +272,7 @@ impl App {
             Screen::Review if self.diff.is_some() => text::LEGEND_DIFF,
             Screen::Review => text::LEGEND_REVIEW,
             Screen::Progress => text::LEGEND_PROGRESS,
+            Screen::Removal => text_remove::LEGEND,
         }
     }
 
@@ -284,12 +287,39 @@ impl App {
                 None => self.review_lines(flow, width),
             },
             Screen::Progress => self.progress_lines(flow, width),
+            Screen::Removal => self.removal_lines(flow, width),
         };
         if let Some(note) = self.note {
             lines.push(Line::raw(""));
             push_wrapped(&mut lines, note, width, bold());
         }
         (lines, focus, pen)
+    }
+
+    /// The removal screen (task 8.2): what the removal takes out, the agent that still has
+    /// the server running when one does, and the question about the settings file with its
+    /// answer.
+    fn removal_lines(&self, flow: &Flow, width: usize) -> Content {
+        let view = flow.removal();
+        let mut lines = Vec::new();
+        for text in &view.intro {
+            push_wrapped(&mut lines, text, width, Style::new());
+        }
+        if let Some(agent) = &view.in_use_by {
+            lines.push(Line::raw(""));
+            push_wrapped(&mut lines, &text_remove::kept_in_use(agent), width, bold());
+        }
+        if let Some(question) = view.question {
+            lines.push(Line::raw(""));
+            push_wrapped(&mut lines, question, width, Style::new());
+            let answer = if view.delete_settings {
+                text_remove::DELETE_SETTINGS
+            } else {
+                text_remove::KEEP_SETTINGS
+            };
+            lines.push(Line::styled(answer, bold()));
+        }
+        (lines, Focus::Row(0), None)
     }
 
     /// The home screen: what is installed and what is newest, the address and the model,

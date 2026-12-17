@@ -218,7 +218,7 @@ pub(crate) fn bare() -> Fx {
         now: Arc::new(|| at(RUN)),
         probe: probe.clone(),
         model: model.clone(),
-        in_use: Arc::new(|_| false),
+        in_use: Arc::new(|_| Vec::new()),
     };
     Fx {
         home,

@@ -43,6 +43,8 @@ pub(super) enum Screen {
     Agents,
     /// Every change, before the confirm.
     Review,
+    /// The question about the settings file of a removal (task 8.2).
+    Removal,
     /// The results.
     Progress,
 }
@@ -150,6 +152,7 @@ fn begin_line(action: &HomeAction) -> &'static str {
         HomeAction::Change => text::WORKING,
         HomeAction::Check => text::CHECKING,
         HomeAction::Update(_) => text::WORKING,
+        HomeAction::Remove => text::WORKING,
     }
 }
 
@@ -331,8 +334,35 @@ impl App {
             Screen::Settings => self.settings_key(input),
             Screen::Agents => self.agents_key(input),
             Screen::Review => self.review_key(input),
+            Screen::Removal => self.removal_key(input),
             Screen::Progress => self.progress_key(input),
         }
+    }
+
+    /// The question about the settings file of a removal (task 8.2; criterion 8.6): `y`
+    /// deletes the file too, `n` keeps it, Enter goes on to the review, Esc goes back to
+    /// the home screen and `q` leaves. Nothing changes before the confirm (criterion 8.8).
+    fn removal_key(&mut self, input: Input) -> Control {
+        if matches!(input, Input::Char('q') | Input::Char('Q') | Input::Quit) {
+            return self.leave();
+        }
+        if let Some(flow) = self.flow.as_mut() {
+            match input {
+                Input::Char('y') if flow.removal().question.is_some() => {
+                    flow.answer_removal(true);
+                }
+                Input::Char('n') if flow.removal().question.is_some() => {
+                    flow.answer_removal(false);
+                }
+                Input::Enter => {
+                    let next = flow.leave_removal();
+                    self.landed(next);
+                }
+                Input::Esc => self.screen = Screen::Home,
+                _ => {}
+            }
+        }
+        Control::Continue
     }
 
     /// Notes that `job` must run elsewhere; from now on the screen says its sentence.
@@ -366,6 +396,7 @@ impl App {
             Next::Settings => Screen::Settings,
             Next::Agents => Screen::Agents,
             Next::Review => Screen::Review,
+            Next::Removal => Screen::Removal,
             Next::Progress => Screen::Progress,
         };
         if !refused {
@@ -798,8 +829,8 @@ mod tests {
 
     use super::super::{Deps, EXIT_OK};
     use super::testing::{
-        FIRST_INSTALL, SIZES, answer, at_agents, at_review, at_settings, press, rows, settle,
-        type_text,
+        FIRST_INSTALL, SIZES, answer, at_agents, at_review, at_settings, drawn, press, rows,
+        settle, type_text,
     };
     use super::*;
     use crate::setup::agents::AgentId;
@@ -951,7 +982,7 @@ mod tests {
         let mut app = App::new(fx.flow(Newest::Unknown));
         assert_eq!(
             app.flow().expect("the flow").home().actions,
-            [HomeAction::Change, HomeAction::Check]
+            [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
         );
         // Change: the settings come with what is set now; every empty answer keeps it.
         press(&mut app, &[Enter]);
@@ -992,6 +1023,74 @@ mod tests {
                 "{}",
                 file.display()
             );
+        }
+    }
+
+    #[test]
+    fn the_removal_screen_asks_about_the_settings_file_and_goes_to_the_review() {
+        let fx = with_clis();
+        install(&fx);
+        let before = fx.digest();
+        let mut app = App::new(fx.flow(Newest::Unknown));
+        assert_eq!(
+            app.flow().expect("the flow").home().actions,
+            [HomeAction::Change, HomeAction::Check, HomeAction::Remove]
+        );
+        // Remove is the third action.
+        press(&mut app, &[Down, Down, Enter]);
+        assert_eq!(app.screen(), Screen::Removal);
+        assert_eq!(
+            app.flow().expect("the flow").removal().question,
+            Some(crate::setup::ui::text_remove::ASK_SETTINGS)
+        );
+        for (width, height) in SIZES {
+            let size = format!("{width}x{height}");
+            let (rows, _) = drawn(&app, width, height, None);
+            assert_on_screen(
+                &rows,
+                &[
+                    "Remove what setup added",
+                    "This takes out everything setup added",
+                    "Delete your settings file too?",
+                    "RAGFlow address and keys.",
+                    "Your settings file stays.",
+                    "enter see the review",
+                ],
+                &size,
+            );
+            assert_no_key(&rows, &size);
+        }
+        // `n` is the answer of Enter; `y` deletes the settings file with the removal.
+        press(&mut app, &[Char('n')]);
+        assert!(!app.flow().expect("the flow").removal().delete_settings);
+        press(&mut app, &[Char('y')]);
+        assert!(app.flow().expect("the flow").removal().delete_settings);
+        let (rows, _) = drawn(&app, 80, 24, None);
+        assert_on_screen(&rows, &["Your settings file is deleted too."], "80x24");
+        // Enter goes to the review; nothing is written before its confirm (criterion 8.8).
+        press(&mut app, &[Enter]);
+        assert_eq!(app.screen(), Screen::Review);
+        assert_eq!(fx.digest(), before);
+    }
+
+    #[test]
+    fn a_cancel_at_the_removal_screen_changes_nothing() {
+        let fx = with_clis();
+        install(&fx);
+        let before = fx.digest();
+        let to_removal = |app: &mut App| {
+            press(app, &[Down, Down, Enter]);
+            assert_eq!(app.screen(), Screen::Removal);
+        };
+        // `q` and Ctrl+C leave; Esc goes back to the home screen, from where `q` leaves.
+        for tail in [
+            &[Quit][..],
+            &[Char('q')],
+            &[Char('Q')],
+            &[Esc, Char('q')],
+            &[Char('y'), Esc, Quit],
+        ] {
+            assert_cancels(&fx, &before, to_removal, tail);
         }
     }
 
@@ -1099,7 +1198,7 @@ mod tests {
         press(&mut app, &[Up]);
         assert_eq!(app.cursor(), 0);
         press(&mut app, &[Down, Down, Down]);
-        assert_eq!(app.cursor(), 1, "the last action");
+        assert_eq!(app.cursor(), 2, "the last action");
         press(&mut app, &[Up, Up]);
         assert_eq!(app.cursor(), 0);
         // Agents: one row per agent.
