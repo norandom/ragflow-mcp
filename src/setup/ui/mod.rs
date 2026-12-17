@@ -11,8 +11,10 @@
 //! [`run`] refuses on stderr, and before anything is read or changed, a `--release-dir`
 //! that is not a folder, a run without a terminal that was not started by the install
 //! command ([`text::NEEDS_TERMINAL`], criterion 5.7) and a process without a home folder
-//! ([`text::NO_HOME`]). Then it reads the environment once (`process_deps`) and hands the
-//! result to the front end of the mode ([`detect_mode`]): the full-screen menu (task 7.3),
+//! ([`text::NO_HOME`]). Then it reads the environment once (`process_deps`), lets a rerun
+//! of the install command that brought a newer release ask its one question
+//! (`update::rerun_of_the_install_command`, task 8.1) and hands the result to the front
+//! end of the mode ([`detect_mode`]): the full-screen menu (task 7.3),
 //! the numbered prompts and the run without a terminal (task 7.4). Until those tasks land,
 //! each front end prints [`text::NOT_BUILT`] and gives [`EXIT_ERROR`]. The screens go to
 //! stdout and the refusals to stderr (criterion 12.4).
@@ -23,6 +25,10 @@
 //! [`flow`] is the controller behind the three front ends (task 7.2): the
 //! screen models that the menu and the prompts drive, built from [`Deps`]
 //! with [`flow::Flow::load`].
+//!
+//! [`update`] is the command `ragflow-claude-mcp update` (task 8.1): [`update::run`] asks
+//! once, downloads the release with the progress line, replaces the program and starts the
+//! new one. Its sentences are `text_update.rs`.
 
 mod app;
 mod app_draw;
@@ -42,7 +48,7 @@ mod flow_settings;
 mod flow_update;
 pub mod text;
 mod text_remove;
-mod text_update;
+pub mod text_update;
 pub mod update;
 
 use std::io::{IsTerminal, Write};
@@ -287,6 +293,11 @@ pub fn run(args: SetupArgs) -> u8 {
         eprintln!("{}", text::NO_HOME);
         return EXIT_ERROR;
     };
+    // The install command run again on a computer with an older release asks the question
+    // of the update once, before the screens (task 8.1; design.md §11).
+    if let Some(code) = update::rerun_of_the_install_command(&deps, &args, mode) {
+        return code;
+    }
     match mode {
         Mode::Menu => run_menu(deps, &args),
         Mode::Fallback => run_fallback(deps, &args),
@@ -575,7 +586,7 @@ mod tests {
 
     #[test]
     fn every_text_is_one_paragraph() {
-        for text in text::ALL {
+        for text in text::ALL.iter().chain(text_update::ALL) {
             assert!(!text.is_empty());
             assert_eq!(
                 text.trim_start(),
@@ -593,7 +604,8 @@ mod tests {
             );
         }
         // Every text of the module is listed; a text that is added goes into `ALL` too.
-        assert_eq!(text::ALL.len(), 125);
+        assert_eq!(text::ALL.len(), 130);
+        assert_eq!(text_update::ALL.len(), 15);
         for listed in [
             text::BAD_ARGUMENT,
             text::NEEDS_TERMINAL,
@@ -607,7 +619,7 @@ mod tests {
 
     #[test]
     fn no_text_holds_a_key() {
-        for text in text::ALL {
+        for text in text::ALL.iter().chain(text_update::ALL) {
             assert!(!text.contains("sk-"), "{text:?}");
             for word in words_before_a_colon(text) {
                 assert!(
@@ -628,7 +640,7 @@ mod tests {
 
     #[test]
     fn no_text_holds_a_path_of_a_machine() {
-        for text in text::ALL {
+        for text in text::ALL.iter().chain(text_update::ALL) {
             for part in [
                 "/home/", "/Users/", "C:\\", "C:/", "AppData", ".local/", ".claude", ".codex",
                 "Library/",

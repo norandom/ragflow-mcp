@@ -17,8 +17,9 @@
 //! Not here: the sentences of the release chain
 //! ([`crate::setup::release_error`]), of the settings file
 //! ([`crate::setup::settings`]) and of the check of an agent
-//! ([`crate::setup::check_text`]), and the hint for `PATH`, which
-//! [`crate::setup::user_path`] builds and this module only re-exports ([`PATH_HINT`]).
+//! ([`crate::setup::check_text`]), of the command `update` (`text_update.rs`), and the
+//! hint for `PATH`, which [`crate::setup::user_path`] builds and this module only
+//! re-exports ([`PATH_HINT`]).
 
 use crate::setup::plan::Action;
 use crate::setup::record::PendingUserStep;
@@ -510,6 +511,36 @@ pub const STEP_APPROVE_CODEX: &str = "Approve the server in Codex";
 pub const DUMB_TERMINAL: &str =
     "This terminal cannot show the menu, so setup will ask the same things as numbered choices.";
 
+// The update of the program (task 8.1; criteria 3.5, 3.6 and 8.2).
+
+/// The note of the home screen instead of [`REVIEW_NOTHING`] when a newer release is known:
+/// the agents are current, the program is not.
+pub const HOME_UPDATE_AVAILABLE: &str =
+    "Your agents are set up as you chose. A newer version of ragflow-claude-mcp is available.";
+
+/// The first line of the results once the program was replaced (criterion 8.2). Contains
+/// `{version}`; see [`updated`].
+pub const UPDATED_TO: &str = "Updated to {version}.";
+
+/// The last line of the results when an update did not finish; the line before says
+/// why (criterion 3.5). An update never touches the settings or the agents; the program
+/// may be replaced already when a step after that failed.
+pub const UPDATE_FAILED: &str = "The update did not finish. Your settings and your agents \
+    stay as they are. To check that all is in order, run ragflow-claude-mcp setup and \
+    choose Check again.";
+
+/// The note of the home screen when the install command brought a release that is not
+/// newer than the installed one: its program is not copied. Contains `{brought}` and
+/// `{installed}`; see [`brought_not_newer`].
+pub const BROUGHT_NOT_NEWER: &str = "The install command brings {brought}, which is not \
+    newer than the installed {installed}, so its program is not copied.";
+
+/// The first line of the results when the action Update was asked for a release that is
+/// not the newest stable one this run found: another tag, or a pre-release (criterion
+/// 3.8). Contains `{tag}`; see [`not_newest`].
+pub const NOT_NEWEST: &str = "{tag} is not the newest stable release this run found, so it \
+    was not installed. Nothing was changed.";
+
 /// Fills the `{key}` placeholders of `template` with their values.
 fn fill(template: &str, values: &[(&str, &str)]) -> String {
     values
@@ -766,6 +797,25 @@ pub fn pending_step(step: PendingUserStep) -> &'static str {
     }
 }
 
+/// [`UPDATED_TO`] with `version` in place of `{version}`.
+pub fn updated(version: &str) -> String {
+    fill(UPDATED_TO, &[("version", version)])
+}
+
+/// [`BROUGHT_NOT_NEWER`] with `brought` and `installed` in place of their
+/// placeholders.
+pub fn brought_not_newer(brought: &str, installed: &str) -> String {
+    fill(
+        BROUGHT_NOT_NEWER,
+        &[("brought", brought), ("installed", installed)],
+    )
+}
+
+/// [`NOT_NEWEST`] with `tag` in place of `{tag}`.
+pub fn not_newest(tag: &str) -> String {
+    fill(NOT_NEWEST, &[("tag", tag)])
+}
+
 /// Every text of this module, for the tests that check the rules of the module docs. A text
 /// that is added goes in here too.
 pub const ALL: &[&str] = &[
@@ -894,4 +944,9 @@ pub const ALL: &[&str] = &[
     STEP_RESTART_DESKTOP,
     STEP_APPROVE_CODEX,
     DUMB_TERMINAL,
+    HOME_UPDATE_AVAILABLE,
+    UPDATED_TO,
+    UPDATE_FAILED,
+    BROUGHT_NOT_NEWER,
+    NOT_NEWEST,
 ];

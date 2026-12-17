@@ -1,8 +1,9 @@
 //! The controller of the screens of `ragflow-claude-mcp setup`, shared by its
 //! front ends: the full-screen menu (task 7.3), the numbered prompts and the
 //! run without a terminal (task 7.4). Ported from mmhmem,
-//! `src/setup/ui/flow.rs` of that project (Apache-2.0), without its features,
-//! its adoption of an earlier install, its update and its removal. Spec:
+//! `src/setup/ui/flow.rs` of that project (Apache-2.0), without its features
+//! and its adoption of an earlier install, and without its removal (task 8.2;
+//! the update is task 8.1, `flow_update.rs`). Spec:
 //! `.kiro/specs/agent-setup`, design.md §9 "The menu"; criteria 2.6, 2.8, 3.7,
 //! 5.2 to 5.5, 6.4, 6.6 and 10.2.
 //!
@@ -18,16 +19,18 @@
 //! [`Flow::answer_settings`], [`Flow::test_model`], [`Flow::leave_settings`]);
 //! the agents ([`Flow::agent_choices`], [`Flow::toggle_choice`],
 //! [`Flow::leave_agents`]); [`Flow::review`] with [`Flow::diff`]; and
-//! [`Flow::confirm`], the only call that writes, which applies the plan, runs
-//! the functional check, stores the record and fills [`Flow::progress`].
+//! [`Flow::confirm`] and the action Update (`flow_update.rs`), the only
+//! calls that write: a confirm applies the plan, runs the functional check,
+//! stores the record and fills [`Flow::progress`].
 //! Quitting before `confirm` changes nothing ([`super::EXIT_CANCELLED`],
 //! criterion 5.5).
 //!
 //! The screen models are the modules next to this one: `flow_settings.rs` (the
 //! questions and the test of the model), `flow_select.rs` (the agents),
 //! `flow_review.rs` (the plan and the review), `flow_install.rs` (the settings
-//! file, the program and `PATH`), `flow_apply.rs` (confirm, check, progress)
-//! and `flow_home.rs` (the home screen and its actions).
+//! file, the program and `PATH`), `flow_apply.rs` (confirm, check, progress),
+//! `flow_home.rs` (the home screen and its actions) and `flow_update.rs` (the
+//! update of the program).
 //!
 //! Everything outside comes in through [`super::Deps`], so tests run on
 //! temporary homes with the agent doubles, a fake `PATH`, a session that starts
@@ -44,7 +47,7 @@ mod install_tests;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use super::flow_install::{forget_settings, settings_path, user_path_dirs};
+use super::flow_install::{forget_settings, keep_installed_program, settings_path, user_path_dirs};
 use super::flow_review::Planned;
 use super::flow_settings::keep_current;
 use super::text;
@@ -100,6 +103,9 @@ pub(super) struct Loaded {
     pub(super) record: Option<InstallRecord>,
     /// The notes of the home screen.
     pub(super) notes: Vec<String>,
+    /// The note that the program the install command brought is not planned,
+    /// when it is not newer than the recorded release (task 8.1).
+    pub(super) brought: Option<String>,
     /// Every managed entry that differs from the disk (criterion 6.4).
     pub(super) drift: Vec<DriftReport>,
     /// Whether each agent is installed.
@@ -140,12 +146,19 @@ pub struct Flow {
 }
 
 impl Flow {
-    /// Reads the state for the home screen. Writes nothing.
+    /// Reads the state for the home screen. Writes nothing. A program the
+    /// install command brought that is not newer than the recorded release is
+    /// not planned, and the notes say so.
     pub fn load(deps: super::Deps) -> Self {
+        let mut deps = deps;
         let (record, notes) = match deps.store.load() {
             Ok(record) => (record, Vec::new()),
             Err(_) => (None, vec![text::RECORD_UNREADABLE.to_owned()]),
         };
+        // The program the install command brought is planned only when it is
+        // newer than the recorded release (task 8.1); its note stays through
+        // [Flow::refresh].
+        let brought = keep_installed_program(&mut deps, record.as_ref());
         let detections = registry(None)
             .into_iter()
             .map(|agent| (agent.id(), agent.detect(&deps.env)))
@@ -156,6 +169,7 @@ impl Flow {
             loaded: Loaded {
                 record,
                 notes,
+                brought,
                 drift: Vec::new(),
                 detections,
                 profiles,
@@ -192,6 +206,7 @@ impl Flow {
         // stays.
         let mut notes = std::mem::take(&mut self.loaded.notes);
         notes.retain(|note| note == text::RECORD_UNREADABLE);
+        notes.extend(self.loaded.brought.clone());
         if let Some(record) = self.loaded.record.as_mut() {
             notes.extend(recover(record, self.deps.env.home(), &dirs));
             forget_settings(record, &settings_file);

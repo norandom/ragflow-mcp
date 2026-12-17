@@ -164,6 +164,13 @@ fn stable_tag(text: &str) -> Result<ReleaseTag, ReleaseError> {
     }
 }
 
+/// Whether `tag` names a stable release (criterion 3.8): three numbers after `v`,
+/// and no pre-release or build suffix. The lookup gives only such tags; whatever
+/// offers a release to install asks this before it does.
+pub fn is_stable(tag: &ReleaseTag) -> bool {
+    stable_tag(tag.as_str()).is_ok()
+}
+
 fn version_of(tag: &ReleaseTag) -> String {
     tag.as_str().trim_start_matches('v').to_string()
 }
@@ -237,6 +244,7 @@ mod tests {
     fn only_stable_tags_count_as_releases() {
         assert_eq!(stable_tag("v1.2.3").unwrap().as_str(), "v1.2.3");
         assert_eq!(stable_tag("v0.10.0").unwrap().as_str(), "v0.10.0");
+        assert!(is_stable(&stable_tag("v1.2.3").unwrap()));
         // A pre-release and a build are valid tags that are not stable.
         for pre in ["v1.2.3-rc.1", "v1.2.3+b", "v1.2", "v01.2.3"] {
             let err = stable_tag(pre).unwrap_err();
@@ -246,6 +254,8 @@ mod tests {
                     tag: pre.to_string()
                 }
             );
+            let tag = ReleaseTag::try_from(pre.to_owned()).expect("a valid tag");
+            assert!(!is_stable(&tag), "{pre}");
             assert_eq!(
                 err.to_string(),
                 format!(

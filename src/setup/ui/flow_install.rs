@@ -17,7 +17,10 @@
 //! install command started. When `Deps::install_from` names that copy, the plan
 //! starts with a reviewed `Target::Binary` change that copies it there (no
 //! diff: the review shows its SHA-256). Identical bytes plan nothing, so a
-//! second run of the same release has no change.
+//! second run of the same release has no change. A copy the install command
+//! brought is planned only when its release is newer than the recorded one
+//! (`keep_installed_program`): an older or the same one leaves the installed
+//! program as it is, and the home screen says so.
 //!
 //! **`PATH`.** Where the user's `PATH` can be changed (Windows) and the record
 //! has not settled it yet, the folder is added once as a reviewed
@@ -32,6 +35,7 @@ use std::path::{Path, PathBuf};
 
 use super::Deps;
 use super::flow::Flow;
+use super::flow_update::is_newer;
 use super::text;
 use crate::setup::plan::{Action, Change, Plan};
 use crate::setup::record::{
@@ -237,6 +241,31 @@ pub(super) fn forget_settings(record: &mut InstallRecord, settings: &Path) {
     if record.settings_file.is_none() && settings.is_file() {
         record.settings_file = Some(settings.to_path_buf());
     }
+}
+
+/// The rule of the program the install command brought: it is planned only when
+/// its release is newer than the recorded one, so that an older or the same
+/// install command never replaces the installed program, be it through the
+/// review or, without a terminal, without a question. When no program is at the
+/// permanent place there is nothing to lose, and the copy restores it whatever
+/// the release. Takes the program out of [`Deps::install_from`] when it is not
+/// planned and gives the note for the home screen; `None` when nothing changes.
+pub(super) fn keep_installed_program(
+    deps: &mut Deps,
+    record: Option<&InstallRecord>,
+) -> Option<String> {
+    if deps.install_from.is_none() || !deps.binary.exists() {
+        return None;
+    }
+    let installed = record.and_then(|record| record.release.as_ref())?;
+    if is_newer(&deps.version, installed) {
+        return None;
+    }
+    deps.install_from = None;
+    Some(text::brought_not_newer(
+        deps.version.as_str(),
+        installed.as_str(),
+    ))
 }
 
 /// How many folders above `program` do not exist yet (writing it creates them).

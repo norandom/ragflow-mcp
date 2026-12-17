@@ -1,14 +1,14 @@
 //! The home screen model and its actions (task 7.2 of the spec
 //! `.kiro/specs/agent-setup`; design.md §9 "Home"; criteria 3.7, 5.2, 6.4 and
 //! 6.6). Ported from mmhmem, `src/setup/ui/flow_home.rs` of that project
-//! (Apache-2.0), without its features. The actions Update and Remove come with
-//! tasks 8.1 and 8.2.
+//! (Apache-2.0), without its features. The action Update is task 8.1
+//! (`flow_update.rs`); the action Remove comes with task 8.2.
 //!
 //! The screen shows the installed and the newest version, the RAGFlow address,
 //! the model, one row per agent with its state and its last check, the notes of
 //! [`Flow::load`] and only the actions that apply: Install on a first install
 //! or when the recorded choices are not current, Change and Check again once
-//! something is installed.
+//! something is installed, Update once a newer release is known.
 
 use super::flow::{Flow, Newest, Next};
 use super::flow_install::settings_path;
@@ -19,10 +19,13 @@ use crate::setup::record::{AgentRecord, CheckResult, ReleaseTag};
 use crate::setup::settings::Current;
 
 /// One action on the home screen.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HomeAction {
     /// Install: a first install, or bringing the recorded choices up to date.
     Install,
+    /// Update the program to the newer release (criterion 8.2), then check the agents
+    /// again.
+    Update(ReleaseTag),
     /// Change the settings and the agents.
     Change,
     /// Run the functional check again (criterion 7.7).
@@ -34,6 +37,7 @@ impl HomeAction {
     pub fn label(&self) -> String {
         match self {
             Self::Install => text::ACTION_INSTALL.to_owned(),
+            Self::Update(tag) => text::update_to(tag.as_str()),
             Self::Change => text::ACTION_CHANGE.to_owned(),
             Self::Check => text::ACTION_CHECK.to_owned(),
         }
@@ -116,7 +120,12 @@ impl Flow {
         let mut notes = self.loaded.notes.clone();
         let installed = self.is_installed();
         if self.loaded.current {
-            notes.push(text::REVIEW_NOTHING.to_owned());
+            // "Everything is current" would contradict the action Update under it.
+            notes.push(if self.newer_release().is_some() {
+                text::HOME_UPDATE_AVAILABLE.to_owned()
+            } else {
+                text::REVIEW_NOTHING.to_owned()
+            });
         }
         if !installed && !self.any_detected() {
             notes.push(text::NO_AGENT.to_owned());
@@ -152,7 +161,8 @@ impl Flow {
     /// straight to the review, unless the settings file is gone: it is asked
     /// for again, because without it the server does not start. Change goes
     /// to the settings with the recorded selection; Check runs the check and
-    /// goes to the progress.
+    /// goes to the progress. Update replaces the program, checks the agents
+    /// again and goes to the progress (task 8.1).
     ///
     /// Before every review the model is tested (criterion 2.7). A front end
     /// that must not block does this before it calls `begin` for the Install
@@ -172,6 +182,7 @@ impl Flow {
         // The files may have changed since the screen was drawn.
         self.refresh();
         match action {
+            HomeAction::Update(tag) => self.update_from_home(tag),
             HomeAction::Check => {
                 self.run_check();
                 Next::Progress
@@ -236,9 +247,11 @@ impl Flow {
         self.loaded.detections.values().any(Detection::is_found)
     }
 
-    /// Only the actions that apply (criterion 5.2): Install when nothing is
-    /// installed and an agent was found, or when the recorded choices are not
-    /// current; Change and Check again when something is installed.
+    /// Only the actions that apply (criterion 5.2): Update when the newest release
+    /// is newer than the installed one, something is installed, and this program
+    /// has a key and a release to update from; Install when nothing is installed
+    /// and an agent was found, or when the recorded choices are not current;
+    /// Change and Check again when something is installed.
     fn actions(&self) -> Vec<HomeAction> {
         let installed = self.is_installed();
         let install = if installed {
@@ -247,6 +260,10 @@ impl Flow {
             self.any_detected()
         };
         let mut actions = Vec::new();
+        let updatable = installed && self.update_refusal().is_none();
+        if let Some(tag) = self.newer_release().filter(|_| updatable) {
+            actions.push(HomeAction::Update(tag));
+        }
         if install {
             actions.push(HomeAction::Install);
         }

@@ -6,9 +6,9 @@
 //! and 9.4), and with code 1 when the SDK reports an error, as v0.2.1 does.
 //!
 //! Without an argument the binary serves on stdio. `--version` and `--help` print and exit
-//! with code 0. `setup` is the installer (the spec `agent-setup`, Requirement 5). Any other
-//! argument prints one line on stderr and exits with code 2, without starting the server
-//! (Requirement 12 of the spec `agent-setup`).
+//! with code 0. `setup` is the installer and `update` the updater (the spec `agent-setup`,
+//! Requirements 5 and 8). Any other argument prints one line on stderr and exits with code
+//! 2, without starting the server (Requirement 12 of the spec `agent-setup`).
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -37,6 +37,7 @@ fn main() -> ExitCode {
             Some("--version") | Some("-V") => print_out(version_text()),
             Some("--help") | Some("-h") => print_out(help_text()),
             Some("setup") => run_setup(),
+            Some("update") => run_update(),
             _ => bad_argument(),
         },
     }
@@ -72,6 +73,24 @@ fn run_setup() -> ExitCode {
         Ok(args) => ExitCode::from(ui::run(args)),
         Err(_) => {
             eprintln!("{}", ui::text::BAD_ARGUMENT);
+            ExitCode::from(EXIT_CODE_BAD_ARGUMENT)
+        }
+    }
+}
+
+/// `update`: the updater, with its exit code (criterion 5.9). The arguments after it are
+/// internal, for the restart after an update and for the tests, and are hidden from
+/// `--help`; one that is not known prints the fixed sentence on stderr and gives the code
+/// of a bad argument (criterion 5.8). Nothing typed after `update` is printed back.
+fn run_update() -> ExitCode {
+    let rest: Vec<String> = std::env::args_os()
+        .skip(2)
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    match ui::update::UpdateArgs::parse(&rest) {
+        Ok(args) => ExitCode::from(ui::update::run(args)),
+        Err(_) => {
+            eprintln!("{}", ui::text_update::BAD_ARGUMENT);
             ExitCode::from(EXIT_CODE_BAD_ARGUMENT)
         }
     }
