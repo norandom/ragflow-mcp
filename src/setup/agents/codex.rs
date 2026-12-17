@@ -297,6 +297,9 @@ fn change(
         action,
         before,
         after,
+        // The difference of the entry shows the entry alone (`Change::diff`):
+        // the other servers of the file and their secrets never reach the
+        // screen (criterion 10.2). The file keeps its own permissions.
         owner_only: false,
         hide_diff: false,
         missing_parents: None,
@@ -633,6 +636,7 @@ mod tests {
         assert_eq!(changes[0].action, Action::Update);
         assert_eq!(changes[0].before, changes[0].after);
         assert_eq!(changes[0].before.as_deref(), Some(added.as_bytes()));
+        // Nothing changes: there is no difference at all.
         assert_eq!(changes[0].diff(), NO_DIFF);
         assert_eq!(changes[0].summary, keep_summary(&fx.config()));
         assert_eq!(text(&fx.config()), added);
@@ -647,6 +651,35 @@ mod tests {
         fx.remove_all();
         assert_eq!(text(&fx.config()), "model = \"o3\"\n");
         assert!(fx.config().is_file());
+    }
+
+    /// The token of another server, next to the table of the installer in
+    /// the file of the test of the difference.
+    const TOKEN: &str = "other-server-token-not-a-real-one";
+
+    #[test]
+    fn the_difference_shows_the_table_alone_and_never_the_token_of_another_server() {
+        let fx = Fx::new();
+        // Another server sits next to the table, with its token; the command
+        // of the installer was changed outside it.
+        let before = format!(
+            "model = \"o3\"\n\n[mcp_servers.other]\ncommand = \"other\"\n\n\
+             [mcp_servers.other.env]\nOTHER_TOKEN = \"{TOKEN}\"\n\n\
+             [mcp_servers.ragflow]\ncommand = \"old\"\n"
+        );
+        seed(&fx.config(), &before);
+        let changes = fx.plan().expect("plan");
+        assert_eq!(changes.len(), 1);
+        assert!(!changes[0].hide_diff, "the table is not hidden");
+        let diff = changes[0].diff();
+        assert!(diff.contains("-  \"command\": \"old\""), "{diff}");
+        let planned = serde_json::to_string(&plain(&fx.binary)).unwrap();
+        assert!(
+            diff.contains(&format!("+  \"command\": {planned}")),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN), "the token of another server: {diff}");
+        assert!(!diff.contains("mcp_servers.other"), "{diff}");
     }
 
     #[test]

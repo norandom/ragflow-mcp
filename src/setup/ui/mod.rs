@@ -19,13 +19,19 @@
 //!
 //! [`Deps`] is what every screen needs from outside. Only `process_deps` reads the
 //! process; tests build a `Deps` from arguments, over a temporary home.
+//!
+//! [`flow`] is the controller behind the three front ends (task 7.2): the
+//! screen models that the menu and the prompts drive, built from [`Deps`]
+//! with [`flow::Flow::load`].
 
 mod app;
 mod app_draw;
 mod app_term;
 mod fallback;
 mod fallback_default;
-mod flow;
+#[cfg(test)]
+mod fixtures;
+pub mod flow;
 mod flow_apply;
 mod flow_home;
 mod flow_install;
@@ -43,13 +49,18 @@ use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::setup::agents::{Clock, Env, SystemClock};
+use crate::setup::agents::Env;
+use crate::setup::check_agent::{McpProbe, ServerProbe};
+use crate::setup::record::{ReleaseTag, UtcTimestamp};
 use crate::setup::record_store::RecordStore;
 use crate::setup::release::ReleaseSource;
 use crate::setup::release_keys::trusted_release_keys;
 use crate::setup::release_local::LocalRelease;
 use crate::setup::release_target::Target;
 use crate::setup::running::used_by_other_process;
+use crate::setup::user_path::{UserPathStore, process_store};
+
+use flow::{ModelTester, ServerModelTester};
 
 /// The exit code of a run where everything is done and every chosen agent passed its check
 /// or has only steps left to the user (criterion 5.9).
@@ -168,6 +179,11 @@ impl Releases {
 /// agent started, another window.
 pub type InUse = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
+/// The clock that names a run: the UTC time a plan is made at, which names
+/// the folder of its backups (design.md §3). The real one is the wall
+/// clock; a test fixes it.
+pub type RunClock = Arc<dyn Fn() -> UtcTimestamp + Send + Sync>;
+
 /// Everything the screens need from outside, so that the tests run over a temporary home.
 #[derive(Clone)]
 pub struct Deps {
@@ -183,10 +199,24 @@ pub struct Deps {
     /// command started it from a temporary folder (`--bootstrap <tag>`), or when nothing is
     /// installed yet. `None` keeps what is there.
     pub install_from: Option<PathBuf>,
+    /// The user's `PATH` value: the registry on Windows, none elsewhere. The
+    /// flows add the folder of the program to it once, as a reviewed change.
+    pub paths: Arc<dyn UserPathStore>,
     /// Where a newer release comes from and the keys it must be signed with.
     pub releases: Releases,
-    /// The clock of a check that waits.
-    pub now: Arc<dyn Clock>,
+    /// The release this program is from: the tag of this build, or the one the
+    /// install command brought (`--bootstrap <tag>`). The record names it after
+    /// an install.
+    pub version: ReleaseTag,
+    /// The clock that names a run ([`RunClock`]): the time of the backup
+    /// folder.
+    pub now: RunClock,
+    /// The session over MCP of the check of an agent: the real one, which
+    /// starts the server, or a double in tests.
+    pub probe: Arc<dyn McpProbe>,
+    /// The test of the model of query deepening (criterion 2.7): the real one,
+    /// through the provider of the server, or a double in tests.
+    pub model: Arc<dyn ModelTester>,
     /// Whether another process still runs the installed program: a removal keeps it then
     /// (criterion 8.7).
     pub in_use: InUse,
@@ -207,13 +237,25 @@ fn process_deps(args: &SetupArgs) -> Option<Deps> {
     let install_from = running.filter(|running| {
         !same_file(running, &binary) && (args.bootstrap.is_some() || !binary.exists())
     });
+    // The install command names the release it brought; else this is the
+    // build's own.
+    let own = ReleaseTag::try_from(format!("v{}", env!("CARGO_PKG_VERSION"))).ok();
+    let version = args
+        .bootstrap
+        .as_deref()
+        .and_then(|tag| ReleaseTag::try_from(tag.to_owned()).ok())
+        .or(own)?;
     let mut deps = Deps {
         env,
         store,
         binary,
         install_from,
+        paths: process_store(),
         releases: Releases::github(),
-        now: Arc::new(SystemClock),
+        version,
+        now: Arc::new(UtcTimestamp::now),
+        probe: Arc::new(ServerProbe),
+        model: Arc::new(ServerModelTester),
         in_use: Arc::new(used_by_other_process),
     };
     if let Some(dir) = &args.release_dir {
@@ -309,6 +351,7 @@ mod tests {
     use crate::setup::dirs::UserDirs;
     use crate::setup::plan::Action;
     use crate::setup::record::{Os, PendingUserStep};
+    use crate::setup::user_path::NoUserPath;
 
     /// The arguments after `setup`, as `main` hands them over.
     fn words(list: &[&str]) -> Vec<String> {
@@ -487,23 +530,34 @@ mod tests {
             store: RecordStore::new("/nowhere"),
             binary: home.join(".local").join("bin").join("ragflow-claude-mcp"),
             install_from: None,
+            paths: Arc::new(NoUserPath),
             releases: Releases {
                 keys: Vec::new(),
                 ..Releases::github()
             },
-            now: Arc::new(SystemClock),
+            version: ReleaseTag::try_from("v0.4.0".to_owned()).expect("a release tag"),
+            now: Arc::new(|| {
+                UtcTimestamp::try_from("2026-12-17T10:00:00Z".to_owned()).expect("a time")
+            }),
+            probe: Arc::new(ServerProbe),
+            model: Arc::new(ServerModelTester),
             in_use: Arc::new(|_| false),
         };
         assert_eq!(deps.env.home(), home);
         assert_eq!(deps.store.dir(), Path::new("/nowhere"));
         assert!(deps.binary.ends_with("ragflow-claude-mcp"));
         assert!(deps.install_from.is_none());
+        assert!(!deps.paths.supported());
+        assert_eq!(deps.version.as_str(), "v0.4.0");
+        assert_eq!((deps.now)().as_str(), "2026-12-17T10:00:00Z");
         assert!(deps.releases.keys.is_empty());
         let used = (deps.in_use)(&deps.binary);
         assert!(!used);
         let clone = deps.clone();
         assert_eq!(clone.store, deps.store);
         assert_eq!(clone.binary, deps.binary);
+        assert!(Arc::ptr_eq(&clone.probe, &deps.probe));
+        assert!(Arc::ptr_eq(&clone.model, &deps.model));
     }
 
     #[test]
@@ -539,7 +593,7 @@ mod tests {
             );
         }
         // Every text of the module is listed; a text that is added goes into `ALL` too.
-        assert_eq!(text::ALL.len(), 75);
+        assert_eq!(text::ALL.len(), 125);
         for listed in [
             text::BAD_ARGUMENT,
             text::NEEDS_TERMINAL,

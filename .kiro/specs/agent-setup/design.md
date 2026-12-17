@@ -343,9 +343,14 @@ identical to the planned one.
   change to the file. Any other is an `Update` with its diff and a backup (criterion 4.6).
   This is also how a missing record is rebuilt (criterion 6.6).
 - Removal works from the entries of the record. In TOML only the owned keys are removed,
-- The diff of `~/.claude.json` is not shown on the review screen, as in mmhmem: the file holds the history and the other servers of the user, and the summary names the change. Criterion 5.4 names the settings file as its one exception; this is the second, and it was told to the owner.
   and the table stays when a key of the user is in it. In JSON the entry `ragflow` is
   removed, with the parents the installer created (`missing_parents`).
+- The diff of an entry change (`json_entry`, `toml_table`) shows the entry `ragflow` alone,
+  before and after, so that no value of another server in the same file is ever on the
+  screen (criterion 10.2), and the difference of an entry changed outside is seen before it
+  is overwritten (criterion 6.4). A correction of task 7.2: the whole file with its lines
+  of context was shown before.
+- The diff of `~/.claude.json` is not shown on the review screen, as in mmhmem: the file holds the history and the other servers of the user, and the summary names the change. Criterion 5.4 names the settings file as its one exception; this is the second, and it was told to the owner.
 - Several profiles of Claude Desktop give `AgentProblem::SeveralProfiles` until one is
   chosen. A file that does not parse gives `Unreadable`, `Json` or `Toml`: the agent is
   skipped and named, the other agents go on (criterion 4.2).

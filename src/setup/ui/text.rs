@@ -9,8 +9,15 @@
 //! path of a machine: paths, versions and reasons are arguments. [`ALL`] lists every text,
 //! so that a test can check those rules.
 //!
-//! Not here: the sentences of the release chain ([`crate::setup::release_error`]) and of
-//! the settings file ([`crate::setup::settings`]), and the hint for `PATH`, which
+//! The flows (task 7.2) add what their screens show: the notes of the home
+//! screen (the record, a recovery, drift, the program), the rows and the last
+//! check of an agent, the questions and the refusals of the settings screen,
+//! the lines of the review and of the progress.
+//!
+//! Not here: the sentences of the release chain
+//! ([`crate::setup::release_error`]), of the settings file
+//! ([`crate::setup::settings`]) and of the check of an agent
+//! ([`crate::setup::check_text`]), and the hint for `PATH`, which
 //! [`crate::setup::user_path`] builds and this module only re-exports ([`PATH_HINT`]).
 
 use crate::setup::plan::Action;
@@ -98,7 +105,8 @@ pub const STATE_SET_UP: &str = "set up";
 /// The agent has no entry of the server.
 pub const STATE_NOT_SET_UP: &str = "not set up";
 
-/// The agent was not found on this computer; with its reason, see [`agent_not_found`].
+/// The agent was not found on this computer, as the home screen shows its
+/// state; the agents screen adds the reason ([`agent_not_found`]).
 pub const STATE_NOT_FOUND: &str = "not found";
 
 /// The last check of the agent passed.
@@ -106,6 +114,80 @@ pub const CHECK_OK: &str = "OK";
 
 /// The agent was never checked.
 pub const CHECK_NEVER: &str = "not checked yet";
+
+/// The last check of the agent failed.
+pub const CHECK_FAILED: &str = "failed";
+
+/// The agent is set up and a step is left to the user (criterion 7.6). Contains
+/// `{step}`; see [`set_up_with`].
+pub const CHECK_SET_UP: &str = "set up, {step}";
+
+/// A last check with its time. Contains `{result}` and `{when}`; see
+/// [`checked_at`].
+pub const CHECKED_AT: &str = "{result} ({when})";
+
+/// A row of the home screen with its value: the RAGFlow address or the model
+/// (criterion 5.2). Contains `{row}` and `{value}`; see [`row`].
+pub const ROW_VALUE: &str = "{row}: {value}";
+
+/// The value of a row of the home screen that has none yet; see [`row`].
+pub const NOT_SET_YET: &str = "not set yet";
+
+/// The model of the home screen: its name and its kind. Contains `{name}` and
+/// `{kind}`; see [`model_value`].
+pub const MODEL_VALUE: &str = "{name} ({kind})";
+
+// What the home screen notes (criteria 3.7, 6.3, 6.4 and 6.6).
+
+/// The install record could not be read, so this run goes as a first install
+/// (criterion 6.6).
+pub const RECORD_UNREADABLE: &str = "The file where setup keeps track of \
+    installed could not be read, so setup treats this as a first install. \
+    Nothing changes until you confirm.";
+
+/// An earlier run was interrupted; where it stopped was worked out in memory
+/// (criterion 6.3).
+pub const RECOVERED: &str = "An earlier setup was interrupted. Setup worked out where it stopped.";
+
+/// An interrupted change left a file that matches neither of its versions
+/// (criterion 6.3). Contains `{file}`; see [`recovery_unclear`].
+pub const RECOVERY_UNCLEAR: &str = "An earlier setup was interrupted while \
+    changing {file}, and that file now matches neither the old nor the new \
+    version. Please check it.";
+
+/// An entry was changed outside the installer (criterion 6.4). Contains
+/// `{file}`; see [`drift_changed`].
+pub const DRIFT_CHANGED: &str = "{file} was changed outside setup. The review \
+    shows the difference of the ragflow entry before anything is \
+    overwritten.";
+
+/// An entry was deleted outside the installer (criterion 6.4). Contains
+/// `{file}`; see [`drift_missing`].
+pub const DRIFT_MISSING: &str = "{file} was deleted outside setup.";
+
+/// An entry cannot be read (criterion 6.4). Contains `{file}` and `{reason}`;
+/// see [`drift_unreadable`].
+pub const DRIFT_UNREADABLE: &str = "{file} could not be read: {reason}.";
+
+/// The line above the changes of the review for a file that was changed
+/// outside the installer (criterion 6.4). Contains `{file}`; see
+/// [`drift_review`].
+pub const DRIFT_REVIEW: &str = "{file} was changed outside setup: the \
+    difference of the ragflow entry can be shown before you confirm.";
+
+/// The installed program is not the one the record names (criterion 3.7).
+pub const BINARY_CHANGED: &str =
+    "The installed ragflow-claude-mcp program is not the one setup installed.";
+
+/// There is no program where the record names one (criterion 3.7).
+pub const BINARY_MISSING: &str = "The installed ragflow-claude-mcp program is missing.";
+
+/// Nothing can be installed: no agent was found.
+pub const NO_AGENT: &str = "No supported agent was found on this computer, so nothing was changed.";
+
+/// How the review names the entry of `PATH`, which is in no file
+/// (criterion 5.4).
+pub const PATH_SETTING: &str = "your PATH setting";
 
 // The actions of the home screen (criterion 5.2): only those that apply are offered.
 
@@ -197,6 +279,70 @@ pub const NOT_SET: &str = "not set";
 /// `{state}`; see [`key_state`].
 pub const SHOWN_AS: &str = "{name} ({state})";
 
+/// A value that is not a key, as the settings screen shows what is there now.
+/// Contains `{value}`; see [`current_value`].
+pub const CURRENT_VALUE: &str = "Set now: {value}";
+
+/// How an answer keeps the value that is set now.
+pub const KEEP_CURRENT: &str = "Leave an answer empty to keep what is set now.";
+
+/// How an answer takes an optional value out.
+pub const REMOVE_ANSWER: &str = "To take out an optional value, answer with a dash alone: -";
+
+/// `openai`, the kind of the model, as `PROVIDER` holds it.
+pub const KIND_OPENAI: &str = "openai";
+
+/// `openrouter`, the kind of the model, as `PROVIDER` holds it.
+pub const KIND_OPENROUTER: &str = "openrouter";
+
+/// An endpoint of the user's own, the third kind of the model, as the question
+/// is answered. Its key goes to the setting of OpenAI, because the server sends
+/// that one to any API base (decision 4 of the design).
+pub const KIND_OWN: &str = "own";
+
+/// The name of the setting of the key of RAGFlow, as a question shows what is
+/// set now.
+pub const RAGFLOW_KEY_NAME: &str = "RAGFLOW_API_KEY";
+
+/// The name of the setting of the client id of Cloudflare Access.
+pub const CF_CLIENT_ID_NAME: &str = "CF_ACCESS_CLIENT_ID";
+
+/// The name of the setting of the secret of Cloudflare Access.
+pub const CF_CLIENT_SECRET_NAME: &str = "CF_ACCESS_CLIENT_SECRET";
+
+/// The name of the setting of the key of OpenAI.
+pub const OPENAI_KEY_NAME: &str = "OPENAI_API_KEY";
+
+/// The name of the setting of the key of OpenRouter.
+pub const OPENROUTER_KEY_NAME: &str = "OPENROUTER_API_KEY";
+
+// What the settings screen answers when it refuses (criteria 2.2 and 2.6).
+
+/// The address of RAGFlow is missing or is not an address.
+pub const PROBLEM_RAGFLOW_ADDRESS: &str = "The address of your RAGFlow is needed, and it starts with http:// or \
+     https://.";
+
+/// The key of RAGFlow is missing.
+pub const PROBLEM_RAGFLOW_KEY: &str = "The key of RAGFlow is needed.";
+
+/// A value the server needs cannot be taken out.
+pub const PROBLEM_REQUIRED: &str = "This value is needed, so it cannot be taken out.";
+
+/// Only one of the two Cloudflare Access values is given (criterion 2.2).
+pub const PROBLEM_CF_PAIR: &str = "Give the client id and the secret of Cloudflare Access together, or \
+     neither.";
+
+/// The kind of the model is not one of the three.
+pub const PROBLEM_MODEL_KIND: &str = "Answer openai, openrouter or own.";
+
+/// A kind of the model is given without a name.
+pub const PROBLEM_MODEL_NAME: &str = "Give the name of the model, or take the model out.";
+
+/// The API base of an endpoint of the user's own is missing or is not an
+/// address.
+pub const PROBLEM_API_BASE: &str = "The API base of your own endpoint is needed, and it starts with \
+     http:// or https://.";
+
 // The test of the model (criterion 2.7).
 
 /// The test of the model is running.
@@ -210,6 +356,26 @@ pub const MODEL_OK: &str = "Model {name}: OK";
 pub const MODEL_WARNING: &str = "Warning: the model {name} did not answer ({reason}). You can \
     go on, but query deepening will not work until the model answers.";
 
+/// Why the test of the model could not run at all: the reason
+/// [`model_warning`] gets then.
+pub const MODEL_TEST_FAILED: &str = "the test of the model could not run";
+
+// The program and its folder on `PATH` in the review (design.md, §3).
+
+/// The program is copied to its permanent place. Contains `{sha}`; see
+/// [`change_binary`].
+pub const CHANGE_BINARY_ADD: &str = "Install the ragflow-claude-mcp program here (SHA-256 {sha})";
+
+/// The program at its permanent place is replaced by this release's. Contains
+/// `{sha}`; see [`change_binary`].
+pub const CHANGE_BINARY_UPDATE: &str = "Replace the ragflow-claude-mcp program here with the one of this release \
+    (SHA-256 {sha})";
+
+/// The folder of the program is added to the user's `PATH`. Contains
+/// `{folder}`; see [`change_path`].
+pub const CHANGE_PATH_ADD: &str = "Add {folder} to your PATH, so that a terminal can start \
+    ragflow-claude-mcp by name";
+
 // The agents screen (criterion 5.3).
 
 /// The title of the agents screen.
@@ -221,6 +387,10 @@ pub const AGENT_NOT_FOUND: &str = "{agent}: not found ({reason})";
 
 /// No agent is ticked on the agents screen.
 pub const NOTHING_SELECTED: &str = "Choose at least one agent, or press q to quit.";
+
+/// One of several Claude Desktop profiles, as a line of the agents screen.
+/// Contains `{path}`; see [`profile_choice`].
+pub const PROFILE_CHOICE: &str = "Use the Claude Desktop profile in {path}";
 
 // The review screen (criterion 5.4).
 
@@ -249,6 +419,23 @@ pub const REVIEW_HIDDEN: &str =
 /// `{number}`; see [`diff_ask`].
 pub const DIFF_ASK: &str = "d {number} shows the difference of one file";
 
+/// The line instead of the difference of a file whose contents are never
+/// shown: the settings file, and the file of an agent, which can hold the
+/// secrets of its other servers (criterion 10.2). It is the line of the plan.
+pub const HIDDEN_DIFF: &str = crate::setup::plan::HIDDEN_DIFF;
+
+/// The line instead of the difference of the program, whose bytes are not
+/// text. It is the line of the plan.
+pub const BINARY_DIFF: &str = crate::setup::plan::BINARY_DIFF;
+
+/// The line for a change that leaves a file as it is. It is the line of the
+/// plan.
+pub const NO_DIFF: &str = crate::setup::plan::NO_DIFF;
+
+/// The name of the side of the difference of an entry where the entry does
+/// not exist: it is added or removed. It is the one of the plan.
+pub const NO_ENTRY: &str = crate::setup::plan::NO_ENTRY;
+
 /// The review is empty: everything is as the user chose.
 pub const REVIEW_NOTHING: &str = "Nothing needs to change.";
 
@@ -257,6 +444,29 @@ pub const REVIEW_BACKUP: &str = "Every file is backed up before it is changed.";
 
 /// The question of the review screen; nothing is written before the answer.
 pub const CONFIRM: &str = "Make these changes? (y/n)";
+
+/// The title of the lines of the agents that will be skipped (criterion 4.2).
+pub const REVIEW_PROBLEMS: &str = "These agents will be skipped:";
+
+/// An agent that is skipped, on the review screen and in the progress. Contains
+/// `{agent}` and `{reason}`; see [`agent_skipped`].
+pub const AGENT_SKIPPED: &str = "{agent} was skipped: {reason}.";
+
+/// The changes made for an agent or for the program, in the progress. Contains
+/// `{agent}` and `{count}`; see [`changes_made`].
+pub const CHANGES_MADE: &str = "{agent}: {count} change(s) made.";
+
+/// Where the backups of a run are, in the progress (criterion 4.3). Contains
+/// `{dir}`; see [`backups_in`].
+pub const BACKUPS_IN: &str = "Your original files were backed up to {dir}.";
+
+/// How the progress names the part of the plan that is no agent's: the program,
+/// its folder on `PATH` and the settings file.
+pub const THE_INSTALL: &str = "ragflow-claude-mcp";
+
+/// A part of the plan was put back, and some of its files could not be.
+/// Contains `{reason}` and `{problems}`; see [`rollback_incomplete`].
+pub const ROLLBACK_INCOMPLETE: &str = "{reason} {problems}";
 
 // The check of the agents and the progress screen (criteria 4.4 and 7.5 to 7.7).
 
@@ -443,6 +653,111 @@ pub fn ragflow_did_not_answer(reason: &str) -> String {
     format!("{RAGFLOW_DID_NOT_ANSWER}{}", without_full_stop(reason))
 }
 
+/// [`ROW_VALUE`] with the name of the row and its value.
+pub fn row(row: &str, value: &str) -> String {
+    fill(ROW_VALUE, &[("row", row), ("value", value)])
+}
+
+/// [`MODEL_VALUE`] with the name of the model and its kind.
+pub fn model_value(name: &str, kind: &str) -> String {
+    fill(MODEL_VALUE, &[("name", name), ("kind", kind)])
+}
+
+/// [`CHECK_SET_UP`] with the line of a step ([`pending_step`]) that is left
+/// to the user, in the middle of the sentence with a small first letter.
+pub fn set_up_with(step: &str) -> String {
+    fill(CHECK_SET_UP, &[("step", &with_small_first(step))])
+}
+
+/// [`CHECKED_AT`] with the result of a check and the time it ran.
+pub fn checked_at(result: &str, when: &str) -> String {
+    fill(CHECKED_AT, &[("result", result), ("when", when)])
+}
+
+/// [`CURRENT_VALUE`] with the value that is set now.
+pub fn current_value(value: &str) -> String {
+    fill(CURRENT_VALUE, &[("value", value)])
+}
+
+/// [`RECOVERY_UNCLEAR`] with `file`.
+pub fn recovery_unclear(file: &str) -> String {
+    fill(RECOVERY_UNCLEAR, &[("file", file)])
+}
+
+/// [`DRIFT_CHANGED`] with `file`.
+pub fn drift_changed(file: &str) -> String {
+    fill(DRIFT_CHANGED, &[("file", file)])
+}
+
+/// [`DRIFT_MISSING`] with `file`.
+pub fn drift_missing(file: &str) -> String {
+    fill(DRIFT_MISSING, &[("file", file)])
+}
+
+/// [`DRIFT_UNREADABLE`] with `file`, and with `reason` without its full stop.
+pub fn drift_unreadable(file: &str, reason: &str) -> String {
+    fill(
+        DRIFT_UNREADABLE,
+        &[("file", file), ("reason", without_full_stop(reason))],
+    )
+}
+
+/// [`DRIFT_REVIEW`] with `file`.
+pub fn drift_review(file: &str) -> String {
+    fill(DRIFT_REVIEW, &[("file", file)])
+}
+
+/// [`PROFILE_CHOICE`] with the folder of the profile.
+pub fn profile_choice(path: &str) -> String {
+    fill(PROFILE_CHOICE, &[("path", path)])
+}
+
+/// [`AGENT_SKIPPED`] with `agent`, and with `reason` without its full stop.
+pub fn agent_skipped(agent: &str, reason: &str) -> String {
+    fill(
+        AGENT_SKIPPED,
+        &[("agent", agent), ("reason", without_full_stop(reason))],
+    )
+}
+
+/// [`CHANGES_MADE`] with `agent` and the number of its changes.
+pub fn changes_made(agent: &str, count: usize) -> String {
+    fill(
+        CHANGES_MADE,
+        &[("agent", agent), ("count", &count.to_string())],
+    )
+}
+
+/// [`BACKUPS_IN`] with the folder of the backups.
+pub fn backups_in(dir: &str) -> String {
+    fill(BACKUPS_IN, &[("dir", dir)])
+}
+
+/// [`ROLLBACK_INCOMPLETE`] with the reason and the files that could not be put
+/// back, one after the other.
+pub fn rollback_incomplete(reason: &str, problems: &[String]) -> String {
+    fill(
+        ROLLBACK_INCOMPLETE,
+        &[("reason", reason), ("problems", &problems.join("; "))],
+    )
+}
+
+/// [`CHANGE_BINARY_ADD`] or [`CHANGE_BINARY_UPDATE`], with the SHA-256 of
+/// the program.
+pub fn change_binary(update: bool, sha: &str) -> String {
+    let template = if update {
+        CHANGE_BINARY_UPDATE
+    } else {
+        CHANGE_BINARY_ADD
+    };
+    fill(template, &[("sha", sha)])
+}
+
+/// [`CHANGE_PATH_ADD`] with the folder of the program.
+pub fn change_path(folder: &str) -> String {
+    fill(CHANGE_PATH_ADD, &[("folder", folder)])
+}
+
 /// The step left to the user, as a line of the progress screen.
 pub fn pending_step(step: PendingUserStep) -> &'static str {
     match step {
@@ -478,6 +793,23 @@ pub const ALL: &[&str] = &[
     STATE_NOT_FOUND,
     CHECK_OK,
     CHECK_NEVER,
+    CHECK_FAILED,
+    CHECK_SET_UP,
+    CHECKED_AT,
+    ROW_VALUE,
+    NOT_SET_YET,
+    MODEL_VALUE,
+    RECORD_UNREADABLE,
+    RECOVERED,
+    RECOVERY_UNCLEAR,
+    DRIFT_CHANGED,
+    DRIFT_MISSING,
+    DRIFT_UNREADABLE,
+    DRIFT_REVIEW,
+    BINARY_CHANGED,
+    BINARY_MISSING,
+    NO_AGENT,
+    PATH_SETTING,
     ACTION_INSTALL,
     ACTION_CHANGE,
     ACTION_UPDATE_TO,
@@ -502,12 +834,35 @@ pub const ALL: &[&str] = &[
     SET,
     NOT_SET,
     SHOWN_AS,
+    CURRENT_VALUE,
+    KEEP_CURRENT,
+    REMOVE_ANSWER,
+    KIND_OPENAI,
+    KIND_OPENROUTER,
+    KIND_OWN,
+    RAGFLOW_KEY_NAME,
+    CF_CLIENT_ID_NAME,
+    CF_CLIENT_SECRET_NAME,
+    OPENAI_KEY_NAME,
+    OPENROUTER_KEY_NAME,
+    PROBLEM_RAGFLOW_ADDRESS,
+    PROBLEM_RAGFLOW_KEY,
+    PROBLEM_REQUIRED,
+    PROBLEM_CF_PAIR,
+    PROBLEM_MODEL_KIND,
+    PROBLEM_MODEL_NAME,
+    PROBLEM_API_BASE,
     MODEL_TESTING,
     MODEL_OK,
     MODEL_WARNING,
+    MODEL_TEST_FAILED,
+    CHANGE_BINARY_ADD,
+    CHANGE_BINARY_UPDATE,
+    CHANGE_PATH_ADD,
     TITLE_AGENTS,
     AGENT_NOT_FOUND,
     NOTHING_SELECTED,
+    PROFILE_CHOICE,
     TITLE_REVIEW,
     MARK_ADD,
     MARK_CHANGE,
@@ -515,9 +870,19 @@ pub const ALL: &[&str] = &[
     REVIEW_LINE,
     REVIEW_HIDDEN,
     DIFF_ASK,
+    HIDDEN_DIFF,
+    BINARY_DIFF,
+    NO_DIFF,
+    NO_ENTRY,
     REVIEW_NOTHING,
     REVIEW_BACKUP,
     CONFIRM,
+    REVIEW_PROBLEMS,
+    AGENT_SKIPPED,
+    CHANGES_MADE,
+    BACKUPS_IN,
+    THE_INSTALL,
+    ROLLBACK_INCOMPLETE,
     TITLE_PROGRESS,
     CHECKING,
     DONE,

@@ -153,6 +153,9 @@ fn remove_entry(chain: &mut FileChain, entry: &ManagedEntry) -> Result<(), Agent
         action: Action::Remove,
         before: Some(before),
         after: Some(after.into_bytes()),
+        // The difference of the entry shows the entry alone
+        // (`Change::diff`): criterion 10.2. The file keeps its own
+        // permissions.
         owner_only: false,
         hide_diff: false,
         missing_parents: entry.missing_parents,
@@ -381,8 +384,10 @@ impl Agent for Antigravity {
             action,
             before,
             after: Some(after),
-            // The file is Antigravity's, not the installer's: the user reads
-            // it and its diff on the review screen (design.md §9).
+            // The difference of the entry shows the entry alone
+            // (`Change::diff`): the other servers of the file and their
+            // secrets never reach the screen (criterion 10.2). The file keeps
+            // its own permissions.
             owner_only: false,
             hide_diff: false,
             missing_parents: Some(missing),
@@ -418,7 +423,7 @@ mod tests {
 
     use super::*;
     use crate::setup::agents::doubles::{Reply, TestHome};
-    use crate::setup::plan::{NO_DIFF, Outcome, Plan};
+    use crate::setup::plan::{NO_DIFF, NO_ENTRY, Outcome, Plan};
     use crate::setup::plan_apply::apply;
     use crate::setup::record::{
         Drift, InstallRecord, Os, Probe, RecordStore, UtcTimestamp, detect_drift, key_path,
@@ -698,6 +703,44 @@ mod tests {
         );
     }
 
+    /// The token of another server, next to the entry of the installer in
+    /// the file of the test of the difference.
+    const TOKEN: &str = "other-server-token-not-a-real-one";
+
+    #[test]
+    fn the_difference_shows_the_entry_alone_and_never_the_token_of_another_server() {
+        let fx = fx(Os::Windows);
+        // Another server sits next to the entry, with its token; the command
+        // of the installer was changed outside it.
+        let before = json!({
+            "mcpServers": {
+                "other": {
+                    "command": "other",
+                    "disabled": false,
+                    "env": {"OTHER_TOKEN": TOKEN}
+                },
+                "ragflow": {
+                    "command": "old",
+                    "disabled": false,
+                    "env": {"RAGFLOW_CONFIG_PATH": fx.settings.to_string_lossy()}
+                }
+            }
+        });
+        fx.seed(&serde_json::to_string_pretty(&before).unwrap());
+        let changes = fx.plan().expect("plan");
+        assert_eq!(changes.len(), 1);
+        assert!(!changes[0].hide_diff, "the entry is not hidden");
+        let diff = changes[0].diff();
+        assert!(diff.contains("-  \"command\": \"old\""), "{diff}");
+        let planned = serde_json::to_string(&fx.binary.to_string_lossy()).unwrap();
+        assert!(
+            diff.contains(&format!("+  \"command\": {planned}")),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN), "the token of another server: {diff}");
+        assert!(!diff.contains("\"other\""), "{diff}");
+    }
+
     #[test]
     fn a_missing_server_file_is_created_with_the_entry() {
         let mut fx = fx(Os::Windows);
@@ -711,7 +754,12 @@ mod tests {
         assert_eq!(change.action, Action::Add);
         assert_eq!(change.before, None);
         assert!(!change.owner_only);
+        // The entry is not hidden: its difference shows the entry alone
+        // (criterion 10.2).
         assert!(!change.hide_diff);
+        let diff = change.diff();
+        assert!(diff.contains(NO_ENTRY), "{diff}");
+        assert!(diff.contains("+  \"disabled\": false"), "{diff}");
         // `mcpServers`, `ragflow` and `env` are created.
         assert_eq!(change.missing_parents, Some(3));
         assert_eq!(
@@ -874,6 +922,7 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].action, Action::Update);
         assert_eq!(changes[0].before, changes[0].after);
+        // Nothing changes: there is no difference at all.
         assert_eq!(changes[0].diff(), NO_DIFF);
         assert_eq!(changes[0].missing_parents, Some(0));
         assert_eq!(

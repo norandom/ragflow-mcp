@@ -264,6 +264,10 @@ fn entry_change(
             action: if existed { Action::Update } else { Action::Add },
             before,
             after: Some(after.into_bytes()),
+            // The difference of the entry shows the entry alone
+            // (`Change::diff`): the other servers of the file and their
+            // secrets never reach the screen (criterion 10.2). The file keeps
+            // its own permissions.
             owner_only: false,
             hide_diff: false,
             missing_parents: Some(missing),
@@ -313,6 +317,9 @@ fn remove_entry(
             action: Action::Remove,
             before,
             after: Some(after.into_bytes()),
+            // The difference of the entry shows the entry alone
+            // (`Change::diff`): criterion 10.2. The file keeps its own
+            // permissions.
             owner_only: false,
             hide_diff: false,
             missing_parents: None,
@@ -821,14 +828,26 @@ mod tests {
         assert_eq!(changes[0].action, Action::Update);
         assert_eq!(changes[0].before.as_deref(), Some(seeded.as_bytes()));
         assert_eq!(changes[0].missing_parents, Some(0));
+        // The difference shows the entry alone, before and after
+        // (criterion 10.2): the old lines go, the planned ones come.
         let diff = changes[0].diff();
         for line in [
-            "-      \"command\": \"old\",",
-            "-      \"args\": [\"stdio\"],",
-            "-      \"env\": { \"RAGFLOW_CONFIG_PATH\": \"old\" }",
+            "-  \"args\": [".to_owned(),
+            "-    \"stdio\"".to_owned(),
+            "-  \"command\": \"old\",".to_owned(),
+            "-    \"RAGFLOW_CONFIG_PATH\": \"old\"".to_owned(),
+            format!("+  \"command\": \"{}\",", escaped(&binary(&home))),
+            format!(
+                "+    \"RAGFLOW_CONFIG_PATH\": \"{}\"",
+                escaped(&settings(&home))
+            ),
         ] {
-            assert!(diff.contains(line), "the diff lacks {line:?}:\n{diff}");
+            assert!(diff.contains(&line), "the diff lacks {line:?}:\n{diff}");
         }
+        let after = changes[0].after.as_deref().expect("the planned file");
+        let after = String::from_utf8(after.to_vec()).expect("text");
+        assert!(after.contains(&escaped(&binary(&home))), "{after}");
+        assert!(!after.contains("[\"stdio\"]"), "{after}");
         let mut record = InstallRecord::new();
         apply(&home, changes, &mut record);
         // The line of `args` is gone; every other line keeps its place.
@@ -869,6 +888,7 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].action, Action::Update);
         assert_eq!(changes[0].before, changes[0].after);
+        // Nothing changes: there is no difference at all.
         assert_eq!(changes[0].diff(), NO_DIFF);
         assert_eq!(changes[0].missing_parents, Some(0));
         let mut record = InstallRecord::new();
@@ -1002,6 +1022,8 @@ mod tests {
             Some(1),
             "the count of the first install is kept"
         );
+        // The difference of the entry shows the command that goes and the
+        // one that comes.
         let diff = changes[0].diff();
         assert!(
             diff.lines()
@@ -1018,6 +1040,30 @@ mod tests {
         expected["command"] = json!(moved.to_string_lossy());
         assert_eq!(read_json(&file)["mcpServers"]["ragflow"], expected);
         drift_is_clean(&record);
+    }
+
+    /// The token of another server, next to the entry of the installer in
+    /// the file of the test of the difference.
+    const TOKEN: &str = "other-server-token-not-a-real-one";
+
+    #[test]
+    fn the_difference_shows_the_entry_alone_and_never_the_token_of_another_server() {
+        let home = TestHome::new(Os::Windows);
+        let file = config_of(&appdata_profile(&home));
+        // Another server sits next to the entry, with its token; the entry
+        // of the installer was changed outside it.
+        let seeded = "{\n  \"mcpServers\": {\n    \"ragflow\": {\n      \"command\": \"old\"\n    },\n\
+             \"other\": {\n      \"command\": \"other\",\n\
+             \"env\": { \"OTHER_TOKEN\": \"other-server-token-not-a-real-one\" }\n    }\n  }\n}\n";
+        std::fs::write(&file, seeded).unwrap();
+        let changes = plan(&home, &ClaudeDesktop::new(), None).unwrap();
+        assert_eq!(changes.len(), 1);
+        assert!(!changes[0].hide_diff, "the entry is not hidden");
+        let diff = changes[0].diff();
+        assert!(diff.contains("-  \"command\": \"old\""), "{diff}");
+        assert!(diff.contains(&escaped(&binary(&home))), "{diff}");
+        assert!(!diff.contains(TOKEN), "the token of another server: {diff}");
+        assert!(!diff.contains("\"other\""), "{diff}");
     }
 
     #[test]

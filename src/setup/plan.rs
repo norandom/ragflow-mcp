@@ -40,11 +40,24 @@
 //! contents. The settings file holds the keys of the user: it is for the
 //! owner only and its change has [`Change::hide_diff`] as well, so the review
 //! screen shows one line for it and never a diff.
+//!
+//! **The difference of an entry shows the entry alone (criteria 6.4 and
+//! 10.2).** The file of an agent is shared: it holds the other servers of the
+//! user, with their secrets. So the diff of a `json_entry` or a `toml_table`
+//! is made of the value of that entry alone, before and after, as the editors
+//! read it ([`crate::setup::edit::json::get`], [`crate::setup::edit::toml`]),
+//! never of the lines around it. What was changed outside the installer is
+//! seen there, and nothing else is.
 
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use crate::setup::record::{BackupPath, ManagedEntry, Scope, Sha256Hex, Target, UtcTimestamp};
+use serde_json::Value;
+
+use crate::setup::edit;
+use crate::setup::record::{
+    BackupPath, KeySegment, ManagedEntry, Scope, Sha256Hex, Target, UtcTimestamp,
+};
 use crate::setup::user_path::PathValue;
 
 /// The diff line shown instead of the contents of an owner-only file or of a
@@ -54,6 +67,9 @@ pub const HIDDEN_DIFF: &str = "contents hidden (contains a key)";
 pub const BINARY_DIFF: &str = "contents not shown (not text)";
 /// The diff line shown when a change leaves the file bytes as they are.
 pub const NO_DIFF: &str = "no change to the file contents";
+/// The name of the side of an entry diff where the entry does not exist: the
+/// entry is added or removed.
+pub const NO_ENTRY: &str = "(no entry)";
 
 /// What a change does to its entry (for the review screen: `+`, `~` or `-`
 /// before the one line of [`Change::summary`]).
@@ -132,9 +148,14 @@ impl fmt::Debug for Change {
 }
 
 impl Change {
-    /// A unified diff of `before` → `after` for the review screen. Owner-only
-    /// and hidden-diff files give [`HIDDEN_DIFF`], non-text content
-    /// [`BINARY_DIFF`] and identical bytes [`NO_DIFF`].
+    /// A unified diff for the review screen. Owner-only and hidden-diff
+    /// changes give [`HIDDEN_DIFF`] and identical bytes [`NO_DIFF`]. An
+    /// entry shows alone, before and after, as its editor reads it
+    /// (criterion 10.2): a [`Target::JsonEntry`] through
+    /// [`crate::setup::edit::json::get`] and a [`Target::TomlTable`] through
+    /// [`crate::setup::edit::toml::get_item_json`], with the side where the
+    /// entry is absent empty. A whole file shows whole, the entry of `PATH`
+    /// shows its folders, and a program only [`BINARY_DIFF`].
     pub fn diff(&self) -> String {
         if self.owner_only || self.hide_diff {
             return HIDDEN_DIFF.to_owned();
@@ -142,15 +163,27 @@ impl Change {
         if self.before == self.after {
             return NO_DIFF.to_owned();
         }
-        match self.target {
+        let name = self.file.display().to_string();
+        match &self.target {
+            Target::JsonEntry { pointer, .. } => {
+                let keys = words(pointer);
+                return entry_diff(&self.before, &self.after, &name, |text| {
+                    edit::json::get(text, &keys).ok().flatten()
+                });
+            }
+            Target::TomlTable { key, .. } => {
+                let keys = words(key);
+                return entry_diff(&self.before, &self.after, &name, |text| {
+                    edit::toml::get_item_json(text, &keys).ok().flatten()
+                });
+            }
             Target::PathEntry { .. } => return path_diff(&self.before, &self.after),
             Target::Binary { .. } => return BINARY_DIFF.to_owned(),
-            Target::File { .. } | Target::JsonEntry { .. } | Target::TomlTable { .. } => {}
+            Target::File { .. } => {}
         }
         let (Ok(old), Ok(new)) = (text_of(&self.before), text_of(&self.after)) else {
             return BINARY_DIFF.to_owned();
         };
-        let name = self.file.display().to_string();
         let old_name = if self.before.is_some() {
             name.as_str()
         } else {
@@ -166,6 +199,47 @@ impl Change {
             .header(old_name, new_name)
             .to_string()
     }
+}
+
+/// The path of an entry as the editors take it.
+fn words(path: &[KeySegment]) -> Vec<&str> {
+    path.iter().map(KeySegment::as_str).collect()
+}
+
+/// The unified diff of the value of one entry, before and after, pretty as
+/// the editors print it (the keys of every object sorted). `value` reads the
+/// entry in the text of its file; a side where nothing can be read (the
+/// entry is not there, or the file does not parse) is empty, so the entry
+/// shows as added or removed. Nothing of the rest of the file is shown
+/// (criterion 10.2).
+fn entry_diff(
+    before: &Option<Vec<u8>>,
+    after: &Option<Vec<u8>>,
+    name: &str,
+    value: impl Fn(&str) -> Option<Value>,
+) -> String {
+    let side = |bytes: &Option<Vec<u8>>| {
+        let text = bytes
+            .as_deref()
+            .and_then(|bytes| std::str::from_utf8(bytes).ok());
+        text.and_then(&value).map_or_else(String::new, |value| {
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&value).unwrap_or_default()
+            )
+        })
+    };
+    let (old, new) = (side(before), side(after));
+    if old == new {
+        return NO_DIFF.to_owned();
+    }
+    let side_name = |text: &str| {
+        if text.is_empty() { NO_ENTRY } else { name }
+    };
+    similar::TextDiff::from_lines(&old, &new)
+        .unified_diff()
+        .header(side_name(&old), side_name(&new))
+        .to_string()
 }
 
 /// The `PATH` folders before and after, one per line.
@@ -689,6 +763,229 @@ pub(crate) mod tests {
             Some(b"new program"),
         );
         assert_eq!(binary.diff(), BINARY_DIFF);
+        // An entry is not shown as its whole file: only its value is.
+        let file = PathBuf::from("/home/u/claude.json");
+        let entry = json_set(
+            CLAUDE,
+            &file,
+            Some(SETTINGS),
+            &["mcpServers", "ragflow"],
+            &mcp_entry(),
+        );
+        let diff = entry.diff();
+        assert!(
+            diff.contains("+  \"command\": \"/home/u/.local/bin/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        assert!(
+            !diff.contains("theme"),
+            "the rest of the file stays out: {diff}"
+        );
+    }
+
+    /// The token of another server, next to the entry of the installer in
+    /// the files of the tests of the diff.
+    const TOKEN: &str = "other-server-token-not-a-real-one";
+
+    #[test]
+    fn the_diff_of_an_entry_shows_the_entry_alone() {
+        let file = PathBuf::from("/home/u/claude_desktop_config.json");
+        let keys = ["mcpServers", "ragflow"];
+        // Another server sits next to the entry, with its token.
+        let before = format!(
+            "{{\n  \"mcpServers\": {{\n    \"other\": {{\n      \"command\": \"other\",\n\
+             \"env\": {{ \"OTHER_TOKEN\": \"{TOKEN}\" }}\n    }}\n  }}\n}}\n"
+        );
+        // Added: the side before is empty, and nothing is taken out.
+        let add = json_set(DESKTOP, &file, Some(&before), &keys, &mcp_entry());
+        let diff = add.diff();
+        assert!(diff.contains(NO_ENTRY), "{diff}");
+        assert!(!diff.contains("(new file)"), "{diff}");
+        assert!(
+            diff.contains("+  \"command\": \"/home/u/.local/bin/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        // Nothing is taken out: the only line that starts with `-` is the
+        // header of the side before.
+        assert!(
+            diff.lines()
+                .all(|line| !line.starts_with('-') || line.starts_with("---")),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN) && !diff.contains("other"), "{diff}");
+        // Updated: the lines of the entry that changed, with context.
+        let current = String::from_utf8(add.after.clone().unwrap()).unwrap();
+        let mut moved = mcp_entry();
+        moved["command"] = json!("/home/u/elsewhere/ragflow-claude-mcp");
+        let update = json_set(DESKTOP, &file, Some(&current), &keys, &moved);
+        let diff = update.diff();
+        assert!(
+            diff.contains("-  \"command\": \"/home/u/.local/bin/ragflow-claude-mcp\"")
+                && diff.contains("+  \"command\": \"/home/u/elsewhere/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN), "{diff}");
+        // Removed: the side after is empty.
+        let after = edit::json::remove(&current, &keys).unwrap();
+        let removed = change(
+            DESKTOP,
+            json_target(&file, &keys),
+            Some(current.as_bytes()),
+            Some(after.as_bytes()),
+        );
+        let diff = removed.diff();
+        assert!(diff.contains(NO_ENTRY), "{diff}");
+        assert!(!diff.contains("(deleted)"), "{diff}");
+        assert!(
+            diff.contains("-  \"command\": \"/home/u/.local/bin/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN), "{diff}");
+        // Identical bytes: no difference at all, as for a file.
+        let same = change(
+            DESKTOP,
+            json_target(&file, &keys),
+            Some(current.as_bytes()),
+            Some(current.as_bytes()),
+        );
+        assert_eq!(same.diff(), NO_DIFF);
+    }
+
+    #[test]
+    fn the_diff_of_a_toml_table_shows_the_table_alone() {
+        let file = PathBuf::from("/home/u/.codex/config.toml");
+        // Another server sits next to the table, with its token.
+        let before = format!(
+            "# mine\n\n[mcp_servers.other]\ncommand = \"other\"\n\n\
+             [mcp_servers.other.env]\nOTHER_TOKEN = \"{TOKEN}\"\n"
+        );
+        let after = format!(
+            "{before}\n[mcp_servers.ragflow]\n\
+             command = \"/home/u/.local/bin/ragflow-claude-mcp\"\n\n\
+             [mcp_servers.ragflow.env]\n\
+             RAGFLOW_CONFIG_PATH = \"/home/u/.local/state/ragflow-mcp/config.json\"\n"
+        );
+        // Added.
+        let add = change(
+            CODEX,
+            toml_target(&file),
+            Some(before.as_bytes()),
+            Some(after.as_bytes()),
+        );
+        let diff = add.diff();
+        assert!(diff.contains(NO_ENTRY), "{diff}");
+        assert!(
+            diff.contains("+  \"command\": \"/home/u/.local/bin/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        assert!(
+            diff.contains(
+                "+    \"RAGFLOW_CONFIG_PATH\": \"/home/u/.local/state/ragflow-mcp/config.json\""
+            ),
+            "{diff}"
+        );
+        assert!(
+            !diff.contains(TOKEN) && !diff.contains("mcp_servers.other"),
+            "{diff}"
+        );
+        // Updated: the command alone changes.
+        let updated = after.replace(
+            "/home/u/.local/bin/ragflow-claude-mcp",
+            "/home/u/elsewhere/ragflow-claude-mcp",
+        );
+        let update = change(
+            CODEX,
+            toml_target(&file),
+            Some(after.as_bytes()),
+            Some(updated.as_bytes()),
+        );
+        let diff = update.diff();
+        assert!(
+            diff.contains("-  \"command\": \"/home/u/.local/bin/ragflow-claude-mcp\"")
+                && diff.contains("+  \"command\": \"/home/u/elsewhere/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN), "{diff}");
+        // Removed.
+        let removed = change(
+            CODEX,
+            toml_target(&file),
+            Some(updated.as_bytes()),
+            Some(before.as_bytes()),
+        );
+        let diff = removed.diff();
+        assert!(diff.contains(NO_ENTRY), "{diff}");
+        assert!(
+            diff.contains("-  \"command\": \"/home/u/elsewhere/ragflow-claude-mcp\""),
+            "{diff}"
+        );
+        assert!(!diff.contains(TOKEN), "{diff}");
+    }
+
+    #[test]
+    fn the_diff_of_an_entry_whose_file_does_not_parse_shows_the_side_that_can() {
+        let file = PathBuf::from("/home/u/claude_desktop_config.json");
+        let keys = ["mcpServers", "ragflow"];
+        let entry = b"{\"mcpServers\":{\"ragflow\":{\"command\":\"c\"}}}\n";
+        // A file that does not parse on one side: that side is empty, and
+        // nothing of it is shown.
+        let added = change(
+            DESKTOP,
+            json_target(&file, &keys),
+            Some(b"{ oops\n"),
+            Some(entry),
+        );
+        let diff = added.diff();
+        assert!(
+            diff.contains(NO_ENTRY) && diff.contains("+  \"command\": \"c\""),
+            "{diff}"
+        );
+        assert!(!diff.contains("oops"), "{diff}");
+        let gone = change(
+            DESKTOP,
+            json_target(&file, &keys),
+            Some(entry),
+            Some(b"{ oops\n"),
+        );
+        let diff = gone.diff();
+        assert!(
+            diff.contains(NO_ENTRY) && diff.contains("-  \"command\": \"c\""),
+            "{diff}"
+        );
+        assert!(!diff.contains("oops"), "{diff}");
+        // Bytes that are not text on the side before.
+        let bytes = change(
+            DESKTOP,
+            json_target(&file, &keys),
+            Some(&[0xff, 0x00]),
+            Some(entry),
+        );
+        assert!(
+            bytes.diff().contains("+  \"command\": \"c\""),
+            "{}",
+            bytes.diff()
+        );
+    }
+
+    #[test]
+    fn a_hidden_entry_shows_nothing_not_even_the_entry() {
+        let file = PathBuf::from("/home/u/.claude.json");
+        let mut entry = json_set(
+            CLAUDE,
+            &file,
+            Some(SETTINGS),
+            &["mcpServers", "ragflow"],
+            &mcp_entry(),
+        );
+        assert!(
+            entry.diff().contains("+  \"command\""),
+            "the entry is not hidden by itself"
+        );
+        entry.hide_diff = true;
+        assert_eq!(entry.diff(), HIDDEN_DIFF);
+        // Hidden comes first, before "no change".
+        entry.after = entry.before.clone();
+        assert_eq!(entry.diff(), HIDDEN_DIFF);
     }
 
     #[test]
