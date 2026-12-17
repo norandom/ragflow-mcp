@@ -17,9 +17,9 @@
 //! lets it exit on its own; a server that stays is killed by the transport, and
 //! the wait for that is bounded. A handshake that failed has dropped the
 //! transport already, which kills the process at once, or as soon as the task
-//! that held it is dropped. So the runtime of [`super::check_session_blocking`]
-//! is dropped only after the server has ended or is marked for death: nothing
-//! waits for a server that hangs.
+//! that held it is dropped. So the runtime of
+//! [`super::check::check_session_blocking`] is dropped only after the server
+//! has ended or is marked for death: nothing waits for a server that hangs.
 
 use std::fmt;
 use std::path::PathBuf;

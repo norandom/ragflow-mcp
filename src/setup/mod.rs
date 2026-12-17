@@ -7,7 +7,10 @@
 //!
 //! - [`agents`]: the trait of the agents, their environment and their problems.
 //! - [`check`]: the functional check over MCP: its tools, its steps, their outcomes and its note.
+//! - [`check_agent`]: the check of one agent: the registration, the session, its own command.
+//! - [`check_registration`]: the registration of the server read back from an agent's file.
 //! - [`check_session`]: the session over MCP, started as the entry of an agent says.
+//! - [`check_text`]: every sentence the check of an agent shows.
 //! - [`dirs`]: the folders of the user and of the agents, and the fixed places of the installer.
 //! - [`download_line`]: the one-line progress indicator of a download, on stderr.
 //! - [`edit`]: the editing of configuration files, comment-preserving.
@@ -35,10 +38,14 @@
 //! - [`ui`]: the entry of `setup`: its arguments, the terminal, the exit codes and the texts.
 //! - [`update_check`]: the notice of an update, looked up once in 24 hours.
 //! - [`user_path`]: the folder of the binary on the user's `PATH`.
+//! - [`verify`]: the check of every agent after an apply, and the rollback of a failed one.
 
 pub mod agents;
 pub mod check;
+pub mod check_agent;
+pub mod check_registration;
 pub mod check_session;
+pub mod check_text;
 pub mod dirs;
 pub mod download_line;
 pub mod edit;
@@ -66,3 +73,4 @@ pub mod settings;
 pub mod ui;
 pub mod update_check;
 pub mod user_path;
+pub mod verify;
